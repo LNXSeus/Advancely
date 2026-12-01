@@ -499,7 +499,8 @@ struct SubGoal {
     // Propagated backward, so a completed later stage pulls earlier opted-in stages forward.
     bool complete_with_next;
 
-    bool any_order_with_next; // Essenti ally grouping stages, so they complete in an arbitrary order (e.g., VVF & Surge)
+    bool any_order_with_next; // Essentially grouping stages, so they complete in an arbitrary order (e.g., VVF & Surge)
+    char group_text[192];
 
     // --- Mirror stages (type == SUBGOAL_MIRROR) ---
     // The goal this stage reflects. Completion comes from it alone: the loader puts it in
@@ -594,6 +595,44 @@ struct MultiStageGoal {
     float cached_prog_w;
     float cached_prog_font;
 };
+
+inline bool ms_stage_links_next(const MultiStageGoal *goal, int j) {
+    if (!goal || !goal->stages || j < 0 || j + 1 >= goal->stage_count) return false;
+    const SubGoal *a = goal->stages[j];
+    const SubGoal *b = goal->stages[j + 1];
+    return a && b && a->any_order_with_next && a->type != SUBGOAL_MANUAL && b->type != SUBGOAL_MANUAL;
+}
+
+inline void ms_stage_group_range(const MultiStageGoal *goal, int j, int *first, int *last) {
+    int f = j, l = j;
+    while (f > 0 && ms_stage_links_next(goal, f - 1)) f--;
+    while (ms_stage_links_next(goal, l)) l++;
+    if (first) *first = f;
+    if (last) *last = l;
+}
+
+inline int ms_cleared_stage_count(const MultiStageGoal *goal) {
+    if (!goal || !goal->stages) return 0;
+    int cleared = 0;
+    for (int j = 0; j < goal->stage_count; j++) {
+        if (goal->stages[j] && (goal->stages[j]->satisfied || j < goal->current_stage)) cleared++;
+    }
+    return cleared;
+}
+
+inline const char *ms_stage_shown_text(const MultiStageGoal *goal, int j) {
+    if (!goal || !goal->stages || j < 0 || j >= goal->stage_count || !goal->stages[j]) return "";
+    const SubGoal *stage = goal->stages[j];
+    if (j != goal->current_stage) return stage->display_text;
+    int first = j, last = j;
+    ms_stage_group_range(goal, j, &first, &last);
+    if (first == last || goal->stages[first]->group_text[0] == '\0') return stage->display_text;
+    int open = 0;
+    for (int k = first; k <= last; k++) {
+        if (goal->stages[k] && !goal->stages[k]->satisfied) open++;
+    }
+    return (open >= 2) ? goal->stages[first]->group_text : stage->display_text;
+}
 
 // --------- COUNTER GOALS (Completion Counters) ---------
 

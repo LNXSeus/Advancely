@@ -441,7 +441,7 @@ static void compact_selection_ui(const char *suffix, const TemplateData *ctd, co
             int last_stage = g->stage_count > 0 ? g->stage_count - 1 : 0;
             char row[224];
             snprintf(row, sizeof(row), "%s (%d/%d)", g->display_name[0] ? g->display_name : g->root_name,
-                     g->current_stage, last_stage);
+                     ms_cleared_stage_count(g), last_stage);
             // With per-stage icons on, show the stage the goal is actually on, like the overlay
             // does; otherwise the goal's own icon.
             SDL_Texture *ms_tex = g->texture;

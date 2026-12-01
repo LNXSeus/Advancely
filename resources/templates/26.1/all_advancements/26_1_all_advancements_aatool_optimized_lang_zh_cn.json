@@ -368,6 +368,7 @@
 	"multi_stage_goal.ms_goal:thunder.display_name":	"雷暴",
 	"multi_stage_goal.ms_goal:thunder.stage.1":	"获得",
 	"multi_stage_goal.ms_goal:thunder.stage.2":	"雷暴",
+	"multi_stage_goal.ms_goal:thunder.stage.2.group":	"需要雷暴",
 	"multi_stage_goal.ms_goal:thunder.stage.3":	"雷暴",
 	"multi_stage_goal.ms_goal:thunder.stage.final":	"已完成雷暴相关！",
 	"multi_stage_goal.ms_goal:egap.display_name":	"附魔金苹果",

@@ -353,6 +353,8 @@ struct EditorSubGoal {
     bool complete_with_next = false;
 
     bool any_order_with_next = false;
+    char group_text[192] = "";
+    EditorLanguageTextRef group_language_text;
 
     // Stat stages only: count from the value the stat held when this stage was reached instead of
     // from its absolute value (see SubGoal::count_from_stage).
@@ -1260,6 +1262,8 @@ static bool are_editor_sub_goals_different(const EditorSubGoal &a, const EditorS
            a.linked_goal_mode != b.linked_goal_mode ||
            a.complete_with_next != b.complete_with_next ||
            a.any_order_with_next != b.any_order_with_next ||
+           strcmp(a.group_text, b.group_text) != 0 ||
+           tc_language_text_different(a.group_language_text, b.group_language_text) ||
            a.count_from_stage != b.count_from_stage ||
            a.mirror_enabled != b.mirror_enabled ||
            strcmp(a.mirror_target.root_name, b.mirror_target.root_name) != 0 ||
@@ -2655,6 +2659,13 @@ static void parse_editor_multi_stage_goals(cJSON *json_array, std::vector<Editor
                     new_stage.display_text[sizeof(new_stage.display_text) - 1] = '\0';
                 }
                 load_editor_lang_description(lang_json, stage_lang_key, new_stage.description);
+                char group_lang_key[600];
+                snprintf(group_lang_key, sizeof(group_lang_key), "%s.group", stage_lang_key);
+                cJSON *group_lang_entry = cJSON_GetObjectItem(lang_json, group_lang_key);
+                if (cJSON_IsString(group_lang_entry)) {
+                    strncpy(new_stage.group_text, group_lang_entry->valuestring, sizeof(new_stage.group_text) - 1);
+                    new_stage.group_text[sizeof(new_stage.group_text) - 1] = '\0';
+                }
 
                 if (cJSON_IsString(type)) {
                     if (strcmp(type->valuestring, "stat") == 0) new_stage.type = SUBGOAL_STAT;
@@ -3056,13 +3067,19 @@ static void tc_for_each_lang_entry(TemplateRef &editor_data, Fn &&visit) {
         char goal_desc_key[256];
         snprintf(goal_desc_key, sizeof(goal_desc_key), "multi_stage_goal.%s.desc", goal.root_name);
         visit(goal_lang_key, goal_desc_key, goal.display_name, &goal.description, goal.language_text);
-        for (auto &stage: goal.stages) {
+        for (size_t j = 0; j < goal.stages.size(); j++) {
+            auto &stage = goal.stages[j];
             char stage_lang_key[512];
             snprintf(stage_lang_key, sizeof(stage_lang_key), "multi_stage_goal.%s.stage.%s", goal.root_name,
                      stage.stage_id);
             char stage_desc_key[576];
             snprintf(stage_desc_key, sizeof(stage_desc_key), "%s.desc", stage_lang_key);
             visit(stage_lang_key, stage_desc_key, stage.display_text, &stage.description, stage.language_text);
+            if (ms_editor_stage_group_start(goal.stages, j) == (int) j) {
+                char group_lang_key[576];
+                snprintf(group_lang_key, sizeof(group_lang_key), "%s.group", stage_lang_key);
+                visit(group_lang_key, "", stage.group_text, nullptr, stage.group_language_text);
+            }
         }
     }
 
@@ -20352,11 +20369,13 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         save_message_type = MSG_NONE;
                                     }
                                     if (ImGui::IsItemHovered()) {
-                                        char cfs_tooltip_buffer[768];
+                                        char cfs_tooltip_buffer[1024];
                                         snprintf(cfs_tooltip_buffer, sizeof(cfs_tooltip_buffer),
                                                  "The stage starts at 0 when it is reached and the target above becomes\n"
                                                  "how much MORE of the stat is needed, instead of what it must reach in\n"
-                                                 "total. Whatever the stat already stood at simply does not count.\n\n"
+                                                 "total. Whatever the stat already stood at simply does not count.\n"
+                                                 "In an any-order group, every stage of the group counts as reached\n"
+                                                 "as soon as the group is.\n\n"
                                                  "A stage that has not been reached yet shows 0, so a stat that is already\n"
                                                  "high can never complete a later stage before the goal gets there.\n"
                                                  "In co-op every player starts at 0 when they reach the stage and the\n"
@@ -20391,12 +20410,14 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         save_message_type = MSG_NONE;
                                     }
                                     if (ImGui::IsItemHovered()) {
-                                        char tooltip_buffer[320];
+                                        char tooltip_buffer[512];
                                         snprintf(tooltip_buffer, sizeof(tooltip_buffer),
                                                  "Mark this stage complete automatically once the next stage is\n"
                                                  "completed (in addition to its own trigger and any linked goals).\n"
                                                  "Chains backward, so a completed later stage pulls earlier\n"
-                                                 "opted-in stages forward.");
+                                                 "opted-in stages forward.\n"
+                                                 "If the next stage starts an any-order group, completing any stage\n"
+                                                 "of that group is enough (e.g. VVF before Surge Protector).");
                                         ImGui::SetTooltip("%s", tooltip_buffer);
                                     }
 
@@ -20419,6 +20440,25 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                                  "doesn't matter.\n"
                                                  "Stages in a group share a colored marker next to their Stage ID.");
                                         ImGui::SetTooltip("%s", aon_tooltip_buffer);
+                                    }
+
+                                    if (ms_editor_stage_group_start(goal.stages, j) == (int) j) {
+                                        char gt_id[128];
+                                        snprintf(gt_id, sizeof(gt_id), "Group Text##gt_%s_%zu", goal.root_name, j);
+                                        if (ImGui::InputText(gt_id, stage.group_text, sizeof(stage.group_text))) {
+                                            ms_goal_data_changed = true;
+                                            save_message_type = MSG_NONE;
+                                        }
+                                        if (ImGui::IsItemHovered()) {
+                                            char gt_tooltip_buffer[512];
+                                            snprintf(gt_tooltip_buffer, sizeof(gt_tooltip_buffer),
+                                                     "Optional text shown instead of the stage text while two or more\n"
+                                                     "stages of this group are still open, e.g. \"Need Thunder\" for\n"
+                                                     "Surge Protector and Very Very Frightening. Once only one is left,\n"
+                                                     "that stage's own text shows (e.g. \"Need VVF\").\n"
+                                                     "Leave empty to always show the stage's own text.");
+                                            ImGui::SetTooltip("%s", gt_tooltip_buffer);
+                                        }
                                     }
                                 }
                             }
@@ -28767,8 +28807,12 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         add_target(base + ".display_name", base + ".desc", slot_of(dst));
                                         for (const auto &st: g.stages) {
                                             std::string sk = base + ".stage." + st.stage_id;
-                                            add_target(sk, sk + ".desc",
-                                                       slot_of(find_stage(dst->stages, st.stage_id)));
+                                            EditorSubGoal *dst_stage = find_stage(dst->stages, st.stage_id);
+                                            add_target(sk, sk + ".desc", slot_of(dst_stage));
+                                            if (dst_stage) {
+                                                add_target(sk + ".group", std::string(),
+                                                           &dst_stage->group_language_text);
+                                            }
                                         }
                                     }
                                     break;

@@ -1754,7 +1754,8 @@
 					"icon":	"blocks/Lightning_Rod_(U)_JE3.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:adventure/lightning_rod_with_villager_no_fire",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"3",
 					"icon":	"items/trident_1.13.png",

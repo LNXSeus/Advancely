@@ -2047,18 +2047,14 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
                 char st_suffix[48];
                 ms_stage_progress_suffix(st_suffix, sizeof(st_suffix), st);
                 if (st_suffix[0] != '\0') stat_prog = ms_stage_shown_progress(st);
-                snprintf(itext, sizeof(itext), "%s%s%s%s", gname, gsep, st->display_text, st_suffix);
+                snprintf(itext, sizeof(itext), "%s%s%s%s", gname, gsep, ms_stage_shown_text(g, stage), st_suffix);
             }
             snprintf(key, sizeof(key), "ms|%s", g->root_name);
             // Only the in-stage stat counts as this goal's progress; the number of cleared stages always
             // moves the encoded value, so a completion-only multi-stage goal still pops on every stage it
             // clears, including one finished ahead of the stage the goal stands on.
             int enc_prog = (int) compact_pop_progress(settings, COMPACT_COUNTER_MULTISTAGE, stat_prog);
-            int cleared = 0;
-            for (int j = 0; j < g->stage_count; j++) {
-                if (g->stages && g->stages[j] && g->stages[j]->satisfied) cleared++;
-            }
-            if (cleared < stage) cleared = stage;
+            int cleared = ms_cleared_stage_count(g);
             // Multi-stage goals have no per-player contributor stamp, so no face (as on the tracker).
             consider(COMPACT_COUNTER_MULTISTAGE, COMPACT_COUNTER_MULTISTAGE, g->root_name, key,
                      compact_ms_pack(cleared, enc_prog), done, false,
@@ -2364,16 +2360,23 @@ static float compact_stack_worst_width(Overlay *o, const Tracker *t, const AppSe
         for (int j = 0; j < g->stage_count; j++) {
             const SubGoal *st = (g->stages) ? g->stages[j] : nullptr;
             if (!st) continue;
-            const int st_target = ms_stage_shown_target(st);
-            if (st_target > 0) {
-                compact_worst_count(cnt, sizeof(cnt), st_target, wdig);
-                snprintf(buf, sizeof(buf), "%s%s%s (%s)", gn, gsep, st->display_text, cnt);
-            } else if (st_target == -1) {
-                snprintf(buf, sizeof(buf), "%s%s%s (%s)", gn, gsep, st->display_text, open);
-            } else {
-                snprintf(buf, sizeof(buf), "%s%s%s", gn, gsep, st->display_text);
+            int group_first = j, group_last = j;
+            ms_stage_group_range(g, j, &group_first, &group_last);
+            const char *group_text = (group_first < group_last) ? g->stages[group_first]->group_text : "";
+            const char *texts[2] = {st->display_text, group_text};
+            for (const char *text: texts) {
+                if (text != st->display_text && text[0] == '\0') continue;
+                const int st_target = ms_stage_shown_target(st);
+                if (st_target > 0) {
+                    compact_worst_count(cnt, sizeof(cnt), st_target, wdig);
+                    snprintf(buf, sizeof(buf), "%s%s%s (%s)", gn, gsep, text, cnt);
+                } else if (st_target == -1) {
+                    snprintf(buf, sizeof(buf), "%s%s%s (%s)", gn, gsep, text, open);
+                } else {
+                    snprintf(buf, sizeof(buf), "%s%s%s", gn, gsep, text);
+                }
+                measure(buf);
             }
-            measure(buf);
         }
     }
     for (int i = 0; i < td->counter_goal_count; i++) {
@@ -4541,9 +4544,16 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         char temp_stage_buf[256];
                         char stage_suffix[48];
                         ms_stage_progress_suffix_widest(stage_suffix, sizeof(stage_suffix), stage);
-                        snprintf(temp_stage_buf, sizeof(temp_stage_buf), "%s%s", stage->display_text, stage_suffix);
-                        if (strlen(temp_stage_buf) > strlen(longest_criterion_buf)) {
-                            strcpy(longest_criterion_buf, temp_stage_buf);
+                        int group_first = j, group_last = j;
+                        ms_stage_group_range(goal, j, &group_first, &group_last);
+                        const char *group_text = (group_first < group_last) ? goal->stages[group_first]->group_text : "";
+                        const char *texts[2] = {stage->display_text, group_text};
+                        for (const char *text: texts) {
+                            if (text != stage->display_text && text[0] == '\0') continue;
+                            snprintf(temp_stage_buf, sizeof(temp_stage_buf), "%s%s", text, stage_suffix);
+                            if (strlen(temp_stage_buf) > strlen(longest_criterion_buf)) {
+                                strcpy(longest_criterion_buf, temp_stage_buf);
+                            }
                         }
                     }
                 } else if (display_item.type == OverlayDisplayItem::COUNTER) {
@@ -4782,7 +4792,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                 if (goal->current_stage >= goal->stage_count - 1) {
                                     static_bg = o->adv_bg_done;
                                     anim_bg = o->adv_bg_done_anim;
-                                } else if (goal->current_stage > 0) {
+                                } else if (ms_cleared_stage_count(goal) > 0) {
                                     static_bg = o->adv_bg_half_done;
                                     anim_bg = o->adv_bg_half_done_anim;
                                 }
@@ -4795,7 +4805,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                     char stage_suffix[48];
                                     ms_stage_progress_suffix(stage_suffix, sizeof(stage_suffix), active_stage);
                                     snprintf(progress_buf, sizeof(progress_buf), "%s%s",
-                                             active_stage->display_text, stage_suffix);
+                                             ms_stage_shown_text(goal, goal->current_stage), stage_suffix);
                                 }
                                 break;
                             }
@@ -5066,9 +5076,16 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         char temp_stage_buf[256];
                         char stage_suffix[48];
                         ms_stage_progress_suffix_widest(stage_suffix, sizeof(stage_suffix), stage);
-                        snprintf(temp_stage_buf, sizeof(temp_stage_buf), "%s%s", stage->display_text, stage_suffix);
-                        if (strlen(temp_stage_buf) > strlen(longest_progress_buf)) {
-                            strcpy(longest_progress_buf, temp_stage_buf);
+                        int group_first = j, group_last = j;
+                        ms_stage_group_range(goal, j, &group_first, &group_last);
+                        const char *group_text = (group_first < group_last) ? goal->stages[group_first]->group_text : "";
+                        const char *texts[2] = {stage->display_text, group_text};
+                        for (const char *text: texts) {
+                            if (text != stage->display_text && text[0] == '\0') continue;
+                            snprintf(temp_stage_buf, sizeof(temp_stage_buf), "%s%s", text, stage_suffix);
+                            if (strlen(temp_stage_buf) > strlen(longest_progress_buf)) {
+                                strcpy(longest_progress_buf, temp_stage_buf);
+                            }
                         }
                     }
                     break;
@@ -5325,7 +5342,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             if (goal->current_stage >= goal->stage_count - 1) {
                                 static_bg = o->adv_bg_done;
                                 anim_bg = o->adv_bg_done_anim;
-                            } else if (goal->current_stage > 0) {
+                            } else if (ms_cleared_stage_count(goal) > 0) {
                                 static_bg = o->adv_bg_half_done;
                                 anim_bg = o->adv_bg_half_done_anim;
                             }
@@ -5346,7 +5363,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                 char stage_suffix[48];
                                 ms_stage_progress_suffix(stage_suffix, sizeof(stage_suffix), active_stage);
                                 snprintf(progress_buf, sizeof(progress_buf), "%s%s",
-                                         active_stage->display_text, stage_suffix);
+                                         ms_stage_shown_text(goal, goal->current_stage), stage_suffix);
                             }
                             break;
                         }

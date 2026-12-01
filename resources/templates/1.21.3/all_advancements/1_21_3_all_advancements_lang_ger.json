@@ -350,6 +350,7 @@
 	"multi_stage_goal.ms_goal:thunder.display_name":	"Gewitter",
 	"multi_stage_goal.ms_goal:thunder.stage.1":	"Erhalte Dreizack",
 	"multi_stage_goal.ms_goal:thunder.stage.2":	"Erhalte 'Angst & Schrecken'",
+	"multi_stage_goal.ms_goal:thunder.stage.2.group":	"Gewitter nötig",
 	"multi_stage_goal.ms_goal:thunder.stage.3":	"3",
 	"multi_stage_goal.ms_goal:thunder.stage.final":	"Gewitter Fertig!",
 	"multi_stage_goal.ms_goal:egap.display_name":	"Verz. Goldapfel",

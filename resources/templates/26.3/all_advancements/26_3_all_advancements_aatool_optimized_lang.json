@@ -371,6 +371,7 @@
 	"multi_stage_goal.ms_goal:thunder.display_name":	"Thunder",
 	"multi_stage_goal.ms_goal:thunder.stage.1":	"Obtain",
 	"multi_stage_goal.ms_goal:thunder.stage.2":	"Thunder",
+	"multi_stage_goal.ms_goal:thunder.stage.2.group":	"Need Thunder",
 	"multi_stage_goal.ms_goal:thunder.stage.3":	"Thunder",
 	"multi_stage_goal.ms_goal:thunder.stage.final":	"Done!",
 	"multi_stage_goal.ms_goal:egap.display_name":	"Egap",

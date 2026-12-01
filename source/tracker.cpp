@@ -661,6 +661,9 @@ static bool ms_goal_matches_search(const MultiStageGoal *goal, const char *searc
 // (only if stage icons are in use)
 static bool stage_matches_search(const MultiStageGoal *goal, const SubGoal *stage, const char *search) {
     return str_contains_insensitive(stage->display_text, search)
+           || (goal->stages && goal->current_stage >= 0 && goal->current_stage < goal->stage_count &&
+               goal->stages[goal->current_stage] == stage &&
+               str_contains_insensitive(ms_stage_shown_text(goal, goal->current_stage), search))
            || str_contains_insensitive(stage->stage_id, search)
            || tracker_description_matches_search('m', goal->root_name, stage->stage_id, search)
            || (goal->use_stage_icons && str_contains_insensitive(stage->icon_path, search));
@@ -1347,9 +1350,18 @@ static void coop_record_stat_stage_raw(Tracker *t, const char *uuid, const Multi
 // to any player contributing to `active_stage` who does not have one yet - which is what makes a
 // player who joins midway bring 0 with them instead of their whole total. A player with no zero point
 // contributes nothing, so a stage nobody has reached reads 0 rather than the lobby's lifetime total.
+static int ms_reached_last(const MultiStageGoal *goal, int active_stage) {
+    int last = active_stage;
+    if (goal && active_stage >= 0 && active_stage < goal->stage_count) {
+        ms_stage_group_range(goal, active_stage, nullptr, &last);
+    }
+    return last;
+}
+
 static void coop_apply_stat_stage_baselines(Tracker *t, MultiStageGoal *goal, int active_stage) {
     auto *map = stat_stage_baseline_map(t);
     if (!map || !goal) return;
+    const int reached_last = ms_reached_last(goal, active_stage);
 
     for (int j = 0; j < goal->stage_count; j++) {
         SubGoal *stage = goal->stages[j];
@@ -1364,7 +1376,7 @@ static void coop_apply_stat_stage_baselines(Tracker *t, MultiStageGoal *goal, in
             if (e.merge_cycle != t->coop_merge_cycle) continue; // not contributing this pass
             if (!stat_stage_key_is(kv.first, file_key)) continue;
 
-            if (j == active_stage && !e.baseline_set && e.raw_read) {
+            if (j >= active_stage && j <= reached_last && !e.baseline_set && e.raw_read) {
                 e.baseline = e.raw;
                 e.baseline_set = true;
                 e.forget = false;
@@ -1433,27 +1445,33 @@ static bool ms_stat_raw_for_player(Tracker *t, const char *uuid, const MultiStag
 // and zeroes what the stage shows. Returns true if a zero point was written.
 static bool ms_capture_stat_baseline(Tracker *t, const char *uuid, MultiStageGoal *goal) {
     if (!goal || goal->current_stage < 0 || goal->current_stage >= goal->stage_count) return false;
-    SubGoal *stage = goal->stages[goal->current_stage];
-    if (!ms_stage_baseline_active(stage)) return false;
-
     auto *map = stat_stage_baseline_map(t);
     if (!map) return false;
-    auto it = map->find(stat_stage_key(uuid, goal, stage));
-    // No value seen yet means 0 would be a guess rather than the stat's value, so wait for a read.
-    if (it == map->end() || !it->second.raw_read || it->second.baseline_set) return false;
 
-    it->second.baseline = it->second.raw;
-    it->second.baseline_set = true;
-    it->second.forget = false;
-    it->second.world = t->world_name;
-    it->second.stat = stage->root_name;
+    bool captured = false;
+    const int reached_last = ms_reached_last(goal, goal->current_stage);
+    for (int j = goal->current_stage; j <= reached_last; j++) {
+        SubGoal *stage = goal->stages[j];
+        if (!ms_stage_baseline_active(stage)) continue;
 
-    stage->current_stat_progress = 0;
-    stage->stat_counting = true;
+        auto it = map->find(stat_stage_key(uuid, goal, stage));
+        // No value seen yet means 0 would be a guess rather than the stat's value, so wait for a read.
+        if (it == map->end() || !it->second.raw_read || it->second.baseline_set) continue;
 
-    log_message(LOG_INFO, "[TRACKER] Multi-stage goal '%s' stage '%s' now counts from %d.\n",
-                goal->root_name, stage->stage_id, it->second.baseline);
-    return true;
+        it->second.baseline = it->second.raw;
+        it->second.baseline_set = true;
+        it->second.forget = false;
+        it->second.world = t->world_name;
+        it->second.stat = stage->root_name;
+
+        stage->current_stat_progress = 0;
+        stage->stat_counting = true;
+
+        log_message(LOG_INFO, "[TRACKER] Multi-stage goal '%s' stage '%s' now counts from %d.\n",
+                    goal->root_name, stage->stage_id, it->second.baseline);
+        captured = true;
+    }
+    return captured;
 }
 
 // Drops the zero points of every stage from `first` onward - for every player, since the goal moved
@@ -3151,6 +3169,14 @@ static void tracker_parse_multi_stage_goals(Tracker *t, cJSON *goals_json, cJSON
                 cJSON *stage_lang_entry = cJSON_GetObjectItem(lang_json, stage_lang_key);
                 // take stage key and search in lang file
 
+                char group_lang_key[300];
+                snprintf(group_lang_key, sizeof(group_lang_key), "%s.group", stage_lang_key);
+                cJSON *group_lang_entry = cJSON_GetObjectItem(lang_json, group_lang_key);
+                if (cJSON_IsString(group_lang_entry)) {
+                    strncpy(new_stage->group_text, group_lang_entry->valuestring, sizeof(new_stage->group_text) - 1);
+                    new_stage->group_text[sizeof(new_stage->group_text) - 1] = '\0';
+                }
+
                 // If the display name is not found in the lang file, use the stage ID
                 if (cJSON_IsString(stage_lang_entry)) {
                     strncpy(new_stage->display_text, stage_lang_entry->valuestring,
@@ -3992,7 +4018,7 @@ static void resolve_goal_numbers_by_root(const TemplateData *td, const CounterLi
             if (stage_id[0] == '\0') {
                 // The whole goal counts the stages it has cleared; the final stage is the finish line.
                 if (msg->stage_count > 1) {
-                    *out_progress = msg->current_stage;
+                    *out_progress = ms_cleared_stage_count(msg);
                     *out_target = msg->stage_count - 1;
                 }
                 return;
@@ -4069,9 +4095,14 @@ static int ms_compute_current_stage(MultiStageGoal *goal, std::vector<bool> &bas
     if (n <= 0) return 0;
     // Backward propagation of the "complete with next stage" rule.
     for (int j = n - 2; j >= 0; j--) {
-        if (goal->stages[j] && goal->stages[j]->complete_with_next && base_satisfied[j + 1]) {
-            base_satisfied[j] = true;
+        if (!goal->stages[j] || !goal->stages[j]->complete_with_next) continue;
+        bool next_done = base_satisfied[j + 1];
+        if (!next_done && !ms_stage_links_next(goal, j)) {
+            int group_first = j + 1, group_last = j + 1;
+            ms_stage_group_range(goal, j + 1, &group_first, &group_last);
+            for (int k = group_first; k <= group_last && !next_done; k++) next_done = base_satisfied[k];
         }
+        if (next_done) base_satisfied[j] = true;
     }
     for (int j = 0; j < n; j++) {
         if (goal->stages[j]) goal->stages[j]->satisfied = base_satisfied[j];
@@ -4363,7 +4394,7 @@ static bool tracker_update_multi_stage_progress(Tracker *t, const cJSON *player_
         }
         // A goal that regressed (an undone linked goal, a world swap) drops the baselines of every
         // stage past the one it now stands on, so re-entering one snapshots afresh.
-        if (ms_clear_stat_baselines_from(t, goal, goal->current_stage + 1)) {
+        if (ms_clear_stat_baselines_from(t, goal, ms_reached_last(goal, goal->current_stage) + 1)) {
             t->stat_stage_baselines_dirty = true;
         }
     }
@@ -4829,7 +4860,7 @@ void tracker_calculate_overall_progress(Tracker *t, MC_Version version, const Ap
     // Multi-Stage Goals
     for (int i = 0; i < t->template_data->multi_stage_goal_count; i++) {
         total_steps += (t->template_data->multi_stage_goals[i]->stage_count - 1); // Final stage is not counted
-        completed_steps += t->template_data->multi_stage_goals[i]->current_stage;
+        completed_steps += ms_cleared_stage_count(t->template_data->multi_stage_goals[i]);
     }
 
     // Counter Goals: only full completion (all linked goals done) counts as one step
@@ -12673,7 +12704,7 @@ static void render_multistage_goals_section(Tracker *t, const AppSettings *setti
             // Iterate through *completable* stages (all except the last one)
             for (int j = 0; j < goal->stage_count - 1; ++j) {
                 // Determine if the *stage* is considered complete
-                bool is_stage_complete = (goal->current_stage > j);
+                bool is_stage_complete = (goal->current_stage > j) || (goal->stages[j] && goal->stages[j]->satisfied);
 
                 // Count this stage towards totals as the parent goal is visible
                 total_visible_sub_count++;
@@ -12780,7 +12811,7 @@ static void render_multistage_goals_section(Tracker *t, const AppSettings *setti
                 ms_stage_progress_suffix(stage_suffix_width_calc, sizeof(stage_suffix_width_calc),
                                          active_stage_width);
                 snprintf(stage_text_width_calc, sizeof(stage_text_width_calc), "%s%s",
-                         active_stage_width->display_text, stage_suffix_width_calc);
+                         ms_stage_shown_text(goal, goal->current_stage), stage_suffix_width_calc);
                 // Scale for stage text width calculation
                 float stage_width = tracker_cached_text_width(stage_text_width_calc, goal->cached_prog_text,
                                                               (int) sizeof(goal->cached_prog_text), goal->cached_prog_w,
@@ -12898,7 +12929,8 @@ static void render_multistage_goals_section(Tracker *t, const AppSettings *setti
             char stage_text[256];
             char stage_suffix[48];
             ms_stage_progress_suffix(stage_suffix, sizeof(stage_suffix), active_stage_render);
-            snprintf(stage_text, sizeof(stage_text), "%s%s", active_stage_render->display_text, stage_suffix);
+            snprintf(stage_text, sizeof(stage_text), "%s%s", ms_stage_shown_text(goal, goal->current_stage),
+                     stage_suffix);
 
             // Only measure if drawn. text_size is also needed whenever the stage text shows,
             // since the stage is positioned below the (reserved) main-name height.
@@ -12927,7 +12959,7 @@ static void render_multistage_goals_section(Tracker *t, const AppSettings *setti
             if (goal->current_stage >= goal->stage_count - 1) {
                 static_bg = t->adv_bg_done;
                 anim_bg = t->adv_bg_done_anim;
-            } else if (goal->current_stage > 0) {
+            } else if (ms_cleared_stage_count(goal) > 0) {
                 static_bg = t->adv_bg_half_done;
                 anim_bg = t->adv_bg_half_done_anim;
             }
@@ -16383,7 +16415,7 @@ static bool hermes_apply_stat_event_cumulative(Tracker *t, const cJSON *data,
             // it, so the zero point taken for a stage reached next is current rather than a save old.
             // A later stage that counts from when it is reached only moves the player's own value: it
             // has counted nothing yet.
-            bool reached = (j == goal->current_stage);
+            bool reached = (j <= ms_reached_last(goal, goal->current_stage));
             if (reached || !ms_stage_baseline_active(stage)) {
                 stage->current_stat_progress += delta;
             }
@@ -18343,7 +18375,7 @@ void tracker_print_debug_status(Tracker *t, const AppSettings *settings) {
                 char stage_suffix[48];
                 ms_stage_progress_suffix(stage_suffix, sizeof(stage_suffix), active_stage);
                 log_message(LOG_INFO, "[Multi-Stage Goal] %s: %s%s\n", goal->display_name,
-                            active_stage->display_text, stage_suffix);
+                            ms_stage_shown_text(goal, goal->current_stage), stage_suffix);
             }
         }
 
