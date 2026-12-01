@@ -1828,6 +1828,13 @@
 					"root_name":	"minecraft:adventure/honey_block_slide",
 					"target":	1
 				}, {
+					"stage_id":	"5",
+					"icon":	"animals/bee.png",
+					"type":	"criterion",
+					"parent_advancement":	"minecraft:husbandry/bred_all_animals",
+					"root_name":	"minecraft:bee",
+					"target":	0
+				}, {
 					"stage_id":	"final",
 					"icon":	"animals/Bee_unoptimized.gif",
 					"type":	"final",

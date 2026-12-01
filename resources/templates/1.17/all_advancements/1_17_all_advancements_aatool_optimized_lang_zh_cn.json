@@ -273,6 +273,7 @@
 	"multi_stage_goal.ms_goal:thunder.display_name":	"三叉戟",
 	"multi_stage_goal.ms_goal:thunder.stage.1":	"获取",
 	"multi_stage_goal.ms_goal:thunder.stage.2":	"需要雷暴",
+	"multi_stage_goal.ms_goal:thunder.stage.3":	"需要魔女审判",
 	"multi_stage_goal.ms_goal:thunder.stage.final":	"雷暴完成！",
 	"multi_stage_goal.ms_goal:egap.display_name":	"附魔金苹果",
 	"multi_stage_goal.ms_goal:egap.stage.1":	"",
@@ -281,6 +282,7 @@
 	"multi_stage_goal.ms_goal:bees.stage.1":	"放置蜂巢",
 	"multi_stage_goal.ms_goal:bees.stage.2":	"采集蜂蜜",
 	"multi_stage_goal.ms_goal:bees.stage.3":	"获取'胶着状态'",
+	"multi_stage_goal.ms_goal:bees.stage.4":	"繁殖蜜蜂",
 	"multi_stage_goal.ms_goal:bees.stage.final":	"蜜蜂完成！",
 	"decoration.credits":	"模板由 Zesskyo 制作"
 }

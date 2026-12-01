@@ -273,6 +273,7 @@
 	"multi_stage_goal.ms_goal:thunder.display_name":	"Trident",
 	"multi_stage_goal.ms_goal:thunder.stage.1":	"Obtain",
 	"multi_stage_goal.ms_goal:thunder.stage.2":	"Need Thunder",
+	"multi_stage_goal.ms_goal:thunder.stage.3":	"Need VVF",
 	"multi_stage_goal.ms_goal:thunder.stage.final":	"Thunder Done!",
 	"multi_stage_goal.ms_goal:egap.display_name":	"God Apple",
 	"multi_stage_goal.ms_goal:egap.stage.1":	"",
@@ -281,6 +282,7 @@
 	"multi_stage_goal.ms_goal:bees.stage.1":	"Place Nest",
 	"multi_stage_goal.ms_goal:bees.stage.2":	"Harvest Honey",
 	"multi_stage_goal.ms_goal:bees.stage.3":	"Get 'Sticky'",
+	"multi_stage_goal.ms_goal:bees.stage.4":	"Breed Bees",
 	"multi_stage_goal.ms_goal:bees.stage.final":	"Bees Done!",
 	"decoration.credits":	"Template by Zesskyo"
 }
