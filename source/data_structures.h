@@ -499,6 +499,8 @@ struct SubGoal {
     // Propagated backward, so a completed later stage pulls earlier opted-in stages forward.
     bool complete_with_next;
 
+    bool any_order_with_next; // Essenti ally grouping stages, so they complete in an arbitrary order (e.g., VVF & Surge)
+
     // --- Mirror stages (type == SUBGOAL_MIRROR) ---
     // The goal this stage reflects. Completion comes from it alone: the loader puts it in
     // linked_goals as the stage's only entry, so every path that already resolves linked goals

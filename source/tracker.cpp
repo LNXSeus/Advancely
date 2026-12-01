@@ -3236,6 +3236,7 @@ static void tracker_parse_multi_stage_goals(Tracker *t, cJSON *goals_json, cJSON
                 // nothing about how a stage is triggered, so it applies to a mirror stage as well.
                 cJSON *complete_with_next = cJSON_GetObjectItem(stage_item_json, "complete_with_next");
                 new_stage->complete_with_next = cJSON_IsTrue(complete_with_next);
+                new_stage->any_order_with_next = cJSON_IsTrue(cJSON_GetObjectItem(stage_item_json, "any_order_with_next"));
 
                 // Stat stages can count from the value held when the stage was reached (see SubGoal).
                 new_stage->count_from_stage = (new_stage->type == SUBGOAL_STAT) &&

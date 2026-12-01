@@ -352,6 +352,8 @@ struct EditorSubGoal {
     // When true, this (non-final) stage auto-completes if the next stage is completed.
     bool complete_with_next = false;
 
+    bool any_order_with_next = false;
+
     // Stat stages only: count from the value the stat held when this stage was reached instead of
     // from its absolute value (see SubGoal::count_from_stage).
     bool count_from_stage = false;
@@ -1257,6 +1259,7 @@ static bool are_editor_sub_goals_different(const EditorSubGoal &a, const EditorS
            strcmp(a.icon_path, b.icon_path) != 0 ||
            a.linked_goal_mode != b.linked_goal_mode ||
            a.complete_with_next != b.complete_with_next ||
+           a.any_order_with_next != b.any_order_with_next ||
            a.count_from_stage != b.count_from_stage ||
            a.mirror_enabled != b.mirror_enabled ||
            strcmp(a.mirror_target.root_name, b.mirror_target.root_name) != 0 ||
@@ -1770,6 +1773,19 @@ static ImU32 crit_group_color(const char *id) {
     float hue = (float) (h % 360u) / 360.0f;
     ImVec4 c = ImColor::HSV(hue, 0.55f, 0.95f).Value;
     return ImGui::ColorConvertFloat4ToU32(c);
+}
+
+static bool ms_editor_stage_links_next(const std::vector<EditorSubGoal> &stages, size_t j) {
+    return j + 1 < stages.size() && stages[j].any_order_with_next &&
+           stages[j].type != SUBGOAL_MANUAL && stages[j + 1].type != SUBGOAL_MANUAL;
+}
+
+static int ms_editor_stage_group_start(const std::vector<EditorSubGoal> &stages, size_t j) {
+    bool in_group = ms_editor_stage_links_next(stages, j) || (j > 0 && ms_editor_stage_links_next(stages, j - 1));
+    if (!in_group) return -1;
+    size_t start = j;
+    while (start > 0 && ms_editor_stage_links_next(stages, start - 1)) start--;
+    return (int) start;
 }
 
 // Sorts only the items that have a sort_order > 0, leaving others in their original positions.
@@ -2655,6 +2671,7 @@ static void parse_editor_multi_stage_goals(cJSON *json_array, std::vector<Editor
 
                 // Parse "complete with next stage" auto-completion flag (non-final stages)
                 new_stage.complete_with_next = cJSON_IsTrue(cJSON_GetObjectItem(stage_json, "complete_with_next"));
+                new_stage.any_order_with_next = cJSON_IsTrue(cJSON_GetObjectItem(stage_json, "any_order_with_next"));
 
                 // Only meaningful on a stat stage; a stray flag on another type is dropped on load.
                 new_stage.count_from_stage = (new_stage.type == SUBGOAL_STAT) &&
@@ -3457,6 +3474,9 @@ static void serialize_editor_multi_stage_goals(cJSON *parent, const std::vector<
                 // keeping it means moving the stage back out of that slot restores the setting.
                 if (stage.complete_with_next) {
                     cJSON_AddBoolToObject(stage_json, "complete_with_next", true);
+                }
+                if (stage.any_order_with_next) {
+                    cJSON_AddBoolToObject(stage_json, "any_order_with_next", true);
                 }
                 // Stat stages only: count from the value held when the stage was reached.
                 if (stage.type == SUBGOAL_STAT && stage.count_from_stage) {
@@ -19733,6 +19753,25 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                             }
 
                             static char focused_stage_id[64] = {};
+                            int stage_group_start = ms_editor_stage_group_start(goal.stages, j);
+                            if (stage_group_start >= 0) {
+                                char group_color_id[256];
+                                snprintf(group_color_id, sizeof(group_color_id), "%s|%s", goal.root_name,
+                                         goal.stages[stage_group_start].stage_id);
+                                ImVec2 sw = ImGui::GetCursorScreenPos();
+                                float h = ImGui::GetFrameHeight();
+                                ImGui::GetWindowDrawList()->AddRectFilled(
+                                    sw, ImVec2(sw.x + 8.0f, sw.y + h), crit_group_color(group_color_id));
+                                ImGui::Dummy(ImVec2(8.0f, h));
+                                if (ImGui::IsItemHovered()) {
+                                    char group_tip[160];
+                                    snprintf(group_tip, sizeof(group_tip),
+                                             "Part of an any-order group starting at stage '%s'.",
+                                             goal.stages[stage_group_start].stage_id);
+                                    ImGui::SetTooltip("%s", group_tip);
+                                }
+                                ImGui::SameLine();
+                            }
                             if (ImGui::InputText("Stage ID", stage.stage_id, sizeof(stage.stage_id))) {
                                 ms_goal_data_changed = true;
                                 save_message_type = MSG_NONE;
@@ -20359,6 +20398,27 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                                  "Chains backward, so a completed later stage pulls earlier\n"
                                                  "opted-in stages forward.");
                                         ImGui::SetTooltip("%s", tooltip_buffer);
+                                    }
+
+                                    char aon_id[128];
+                                    snprintf(aon_id, sizeof(aon_id), "Any order with next stage##aon_%s_%zu",
+                                             goal.root_name, j);
+                                    if (ImGui::Checkbox(aon_id, &stage.any_order_with_next)) {
+                                        ms_goal_data_changed = true;
+                                        save_message_type = MSG_NONE;
+                                    }
+                                    if (ImGui::IsItemHovered()) {
+                                        char aon_tooltip_buffer[768];
+                                        snprintf(aon_tooltip_buffer, sizeof(aon_tooltip_buffer),
+                                                 "This stage and the next one form a group that can be completed in\n"
+                                                 "any order. Tick it on several stages in a row to chain more stages\n"
+                                                 "into the same group. The goal only moves past the group once every\n"
+                                                 "stage in it is done.\n"
+                                                 "E.g. Surge Protector and Very Very Frightening: both need a\n"
+                                                 "thunderstorm and both have to be done, but which one comes first\n"
+                                                 "doesn't matter.\n"
+                                                 "Stages in a group share a colored marker next to their Stage ID.");
+                                        ImGui::SetTooltip("%s", aon_tooltip_buffer);
                                     }
                                 }
                             }
