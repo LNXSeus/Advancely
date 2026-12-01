@@ -272,7 +272,7 @@
 	"multi_stage_goal.ms_goal:netherite.stage.final":	"下界合金完成！",
 	"multi_stage_goal.ms_goal:thunder.display_name":	"三叉戟",
 	"multi_stage_goal.ms_goal:thunder.stage.1":	"获取",
-	"multi_stage_goal.ms_goal:thunder.stage.2":	"需要雷暴",
+	"multi_stage_goal.ms_goal:thunder.stage.2":	"需要电涌保护器",
 	"multi_stage_goal.ms_goal:thunder.stage.3":	"需要魔女审判",
 	"multi_stage_goal.ms_goal:thunder.stage.final":	"雷暴完成！",
 	"multi_stage_goal.ms_goal:egap.display_name":	"附魔金苹果",

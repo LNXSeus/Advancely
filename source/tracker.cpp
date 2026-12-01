@@ -4489,6 +4489,26 @@ static bool tracker_update_stat_linked_goals(Tracker *t) {
  * the leading run, it both advances and regresses (so unchecking a linked goal can re-open a stage).
  * The final stage is never auto-completed. Returns true if any goal changed (used for fixed-point iteration).
  */
+static int ms_stage_from_known_state(TemplateData *td, MultiStageGoal *goal) {
+    std::vector<bool> base_satisfied(goal->stage_count, false);
+    for (int j = 0; j < goal->stage_count; j++) {
+        SubGoal *stage = goal->stages[j];
+        if (!stage || stage->type == SUBGOAL_MANUAL) break;
+        // Stat stages re-derive live (Hermes/full updates keep current_stat_progress accurate); other
+        // stage types rely on the stored game_trigger_met flag.
+        bool game_met = (stage->type == SUBGOAL_STAT)
+                            ? (stage->required_progress > 0 &&
+                               ms_stat_stage_counts(stage) &&
+                               stage->current_stat_progress >= stage->required_progress)
+                            : stage->game_trigger_met;
+        base_satisfied[j] = game_met ||
+                            (stage->linked_goal_count > 0 &&
+                             check_linked_goals_satisfied(td, stage->linked_goals,
+                                                          stage->linked_goal_count, stage->linked_goal_mode));
+    }
+    return ms_compute_current_stage(goal, base_satisfied);
+}
+
 static bool tracker_update_multi_stage_linked_goals(Tracker *t) {
     if (!t || !t->template_data) return false;
     TemplateData *td = t->template_data;
@@ -4498,23 +4518,7 @@ static bool tracker_update_multi_stage_linked_goals(Tracker *t) {
         MultiStageGoal *goal = td->multi_stage_goals[i];
         if (!goal) continue;
         int previous_stage = goal->current_stage;
-        std::vector<bool> base_satisfied(goal->stage_count, false);
-        for (int j = 0; j < goal->stage_count; j++) {
-            SubGoal *stage = goal->stages[j];
-            if (!stage || stage->type == SUBGOAL_MANUAL) break;
-            // Stat stages re-derive live (Hermes/full updates keep current_stat_progress accurate); other
-            // stage types rely on the stored game_trigger_met flag.
-            bool game_met = (stage->type == SUBGOAL_STAT)
-                                ? (stage->required_progress > 0 &&
-                                   ms_stat_stage_counts(stage) &&
-                                   stage->current_stat_progress >= stage->required_progress)
-                                : stage->game_trigger_met;
-            base_satisfied[j] = game_met ||
-                                (stage->linked_goal_count > 0 &&
-                                 check_linked_goals_satisfied(td, stage->linked_goals,
-                                                              stage->linked_goal_count, stage->linked_goal_mode));
-        }
-        goal->current_stage = ms_compute_current_stage(goal, base_satisfied);
+        goal->current_stage = ms_stage_from_known_state(td, goal);
         if (goal->current_stage != previous_stage) any_changed = true;
     }
     return any_changed;
@@ -16188,34 +16192,39 @@ static bool hermes_apply_stat_event(Tracker *t, const AppSettings *settings, con
                 coop_record_stat_stage_raw(t, event_uuid, goal, s, new_value);
             }
 
-            SubGoal *stage = goal->stages[goal->current_stage];
-            if (!stage || stage->type != SUBGOAL_STAT) continue;
-            if (!hermes_stat_key_matches(stage->root_name, is_modern, h_cat, h_item, hermes_key)) continue;
+            bool any_stage_matched = false;
+            for (int j = goal->current_stage; j < goal->stage_count; j++) {
+                SubGoal *stage = goal->stages[j];
+                if (!stage || stage->type != SUBGOAL_STAT) continue;
+                if (!hermes_stat_key_matches(stage->root_name, is_modern, h_cat, h_item, hermes_key)) continue;
+                any_stage_matched = true;
 
-            // Hermes reports the stat's raw value, so it converts exactly as the disk path does. The
-            // conversion is keyed to the player this event (and the loaded view) belongs to, never to
-            // whoever happens to be the local player.
-            bool counting = true;
-            int effective = ms_stat_progress_for_player(t, event_uuid, goal, stage, new_value, &counting);
-            stage->stat_counting = counting;
-            if (effective > stage->current_stat_progress) {
-                stage->current_stat_progress = effective;
-                changed = true;
+                // Hermes reports the stat's raw value, so it converts exactly as the disk path does. The
+                // conversion is keyed to the player this event (and the loaded view) belongs to, never to
+                // whoever happens to be the local player. A later stage counting from when it is reached
+                // stays at 0 here until the goal gets to it.
+                bool counting = true;
+                int effective = ms_stat_progress_for_player(t, event_uuid, goal, stage, new_value, &counting);
+                stage->stat_counting = counting;
+                if (effective > stage->current_stat_progress) {
+                    stage->current_stat_progress = effective;
+                    changed = true;
+                }
             }
+            if (!any_stage_matched) continue;
 
-            if (stage->required_progress > 0 && counting &&
-                stage->current_stat_progress >= stage->required_progress) {
-                if (goal->current_stage + 1 < goal->stage_count) {
-                    goal->current_stage++;
-                    log_message(LOG_INFO,
-                                "[TRACKER - HERMES] Multi-stage goal '%s' advanced to stage %d.\n",
-                                goal->root_name, goal->current_stage);
-                    // The stage just entered takes its zero point from the live value kept above, so
-                    // it starts counting on the very next Hermes event instead of waiting for a save.
-                    if (ms_capture_stat_baseline(t, event_uuid, goal)) {
-                        t->stat_stage_baselines_dirty = true;
-                        changed = true;
-                    }
+            // A stage finished ahead of the goal is skipped once everything before it is done.
+            int landed = ms_stage_from_known_state(t->template_data, goal);
+            if (landed > goal->current_stage) {
+                goal->current_stage = landed;
+                changed = true;
+                log_message(LOG_INFO,
+                            "[TRACKER - HERMES] Multi-stage goal '%s' advanced to stage %d.\n",
+                            goal->root_name, goal->current_stage);
+                // The stage just entered takes its zero point from the live value kept above, so
+                // it starts counting on the very next Hermes event instead of waiting for a save.
+                if (ms_capture_stat_baseline(t, event_uuid, goal)) {
+                    t->stat_stage_baselines_dirty = true;
                 }
             }
         }
@@ -16337,55 +16346,63 @@ static bool hermes_apply_stat_event_cumulative(Tracker *t, const cJSON *data,
         if (!goal) continue;
         if (goal->current_stage >= goal->stage_count) continue;
 
-        SubGoal *stage = goal->stages[goal->current_stage];
-        if (!stage || stage->type != SUBGOAL_STAT) continue;
+        bool any_stage_matched = false;
+        for (int j = goal->current_stage; j < goal->stage_count; j++) {
+            SubGoal *stage = goal->stages[j];
+            if (!stage || stage->type != SUBGOAL_STAT) continue;
 
-        bool matches = false;
-        if (is_modern) {
-            const char *slash = strchr(stage->root_name, '/');
-            if (!slash) continue;
+            bool matches = false;
+            if (is_modern) {
+                const char *slash = strchr(stage->root_name, '/');
+                if (!slash) continue;
 
-            char s_cat[192], s_item[192];
-            size_t cat_len = (size_t) (slash - stage->root_name);
-            if (cat_len == 0 || cat_len >= sizeof(s_cat)) continue;
+                char s_cat[192], s_item[192];
+                size_t cat_len = (size_t) (slash - stage->root_name);
+                if (cat_len == 0 || cat_len >= sizeof(s_cat)) continue;
 
-            strncpy(s_cat, stage->root_name, cat_len);
-            s_cat[cat_len] = '\0';
-            strncpy(s_item, slash + 1, sizeof(s_item) - 1);
-            s_item[sizeof(s_item) - 1] = '\0';
+                strncpy(s_cat, stage->root_name, cat_len);
+                s_cat[cat_len] = '\0';
+                strncpy(s_item, slash + 1, sizeof(s_item) - 1);
+                s_item[sizeof(s_item) - 1] = '\0';
 
-            matches = (strcmp(s_cat, h_cat) == 0 && strcmp(s_item, h_item) == 0);
-        } else {
-            matches = (strcmp(stage->root_name, hermes_key) == 0);
-        }
-
-        if (!matches) continue;
-
-        // The delta is already a count of what just happened, so it lands on the stage's total
-        // whether or not the stage counts from when it was reached. The player's own value moves with
-        // it, so the zero point taken for a stage reached next is current rather than a save old.
-        stage->current_stat_progress += delta;
-        if (ms_stage_baseline_active(stage)) {
-            auto *baselines = stat_stage_baseline_map(t);
-            if (baselines) {
-                auto it = baselines->find(stat_stage_key(player_uuid, goal, stage));
-                if (it != baselines->end()) it->second.raw += delta;
+                matches = (strcmp(s_cat, h_cat) == 0 && strcmp(s_item, h_item) == 0);
+            } else {
+                matches = (strcmp(stage->root_name, hermes_key) == 0);
             }
-        }
-        changed = true;
 
-        if (stage->required_progress > 0 &&
-            ms_stat_stage_counts(stage) &&
-            stage->current_stat_progress >= stage->required_progress) {
-            if (goal->current_stage + 1 < goal->stage_count) {
-                goal->current_stage++;
-                log_message(LOG_INFO,
-                            "[TRACKER - HERMES] Multi-stage goal '%s' advanced to stage %d (cumulative).\n",
-                            goal->root_name, goal->current_stage);
-                // Everyone contributing to the stage just entered starts at 0 from here, instead of
-                // waiting for the next game save.
-                coop_apply_stat_stage_baselines(t, goal, goal->current_stage);
+            if (!matches) continue;
+            any_stage_matched = true;
+
+            // The delta is already a count of what just happened, so it lands on the stage's total
+            // whether or not the stage counts from when it was reached. The player's own value moves with
+            // it, so the zero point taken for a stage reached next is current rather than a save old.
+            // A later stage that counts from when it is reached only moves the player's own value: it
+            // has counted nothing yet.
+            bool reached = (j == goal->current_stage);
+            if (reached || !ms_stage_baseline_active(stage)) {
+                stage->current_stat_progress += delta;
             }
+            if (ms_stage_baseline_active(stage)) {
+                auto *baselines = stat_stage_baseline_map(t);
+                if (baselines) {
+                    auto it = baselines->find(stat_stage_key(player_uuid, goal, stage));
+                    if (it != baselines->end()) it->second.raw += delta;
+                }
+            }
+            changed = true;
+        }
+        if (!any_stage_matched) continue;
+
+        // A stage finished ahead of the goal is skipped once everything before it is done.
+        int landed = ms_stage_from_known_state(t->template_data, goal);
+        if (landed > goal->current_stage) {
+            goal->current_stage = landed;
+            log_message(LOG_INFO,
+                        "[TRACKER - HERMES] Multi-stage goal '%s' advanced to stage %d (cumulative).\n",
+                        goal->root_name, goal->current_stage);
+            // Everyone contributing to the stage just entered starts at 0 from here, instead of
+            // waiting for the next game save.
+            coop_apply_stat_stage_baselines(t, goal, goal->current_stage);
         }
     }
 
@@ -16525,28 +16542,37 @@ static bool hermes_apply_advancement_event(Tracker *t, const AppSettings *settin
         if (!goal) continue;
         if (goal->current_stage >= goal->stage_count) continue;
 
-        SubGoal *stage = goal->stages[goal->current_stage];
-        if (!stage) continue;
+        // Every stage the event satisfies is recorded, not just the one the goal stands on, so a stage
+        // finished ahead of the goal is skipped right away instead of after the next game save.
+        bool any_stage_completed = false;
+        for (int j = goal->current_stage; j < goal->stage_count; j++) {
+            SubGoal *stage = goal->stages[j];
+            if (!stage) continue;
 
-        bool stage_completed = false;
+            bool stage_completed = false;
+            if (stage->type == SUBGOAL_ADVANCEMENT) {
+                // The stage root_name is the advancement id we are waiting for.
+                if (adv_completed && strcmp(stage->root_name, adv_id) == 0)
+                    stage_completed = true;
+            } else if (stage->type == SUBGOAL_CRITERION && criterion_name) {
+                // Both the parent advancement and the specific criterion must match.
+                if (strcmp(stage->parent_advancement, adv_id) == 0 &&
+                    strcmp(stage->root_name, criterion_name) == 0)
+                    stage_completed = true;
+            }
+            if (!stage_completed || stage->game_trigger_met) continue;
 
-        if (stage->type == SUBGOAL_ADVANCEMENT) {
-            // The stage root_name is the advancement id we are waiting for.
-            if (adv_completed && strcmp(stage->root_name, adv_id) == 0)
-                stage_completed = true;
-        } else if (stage->type == SUBGOAL_CRITERION && criterion_name) {
-            // Both the parent advancement and the specific criterion must match.
-            if (strcmp(stage->parent_advancement, adv_id) == 0 &&
-                strcmp(stage->root_name, criterion_name) == 0)
-                stage_completed = true;
-        }
-
-        if (stage_completed && goal->current_stage + 1 < goal->stage_count) {
             // Record the game trigger so a later recalculation (which re-derives current_stage) keeps
             // this stage complete instead of regressing it.
             stage->game_trigger_met = true;
-            goal->current_stage++;
+            any_stage_completed = true;
             changed = true;
+        }
+        if (!any_stage_completed) continue;
+
+        int landed = ms_stage_from_known_state(t->template_data, goal);
+        if (landed > goal->current_stage) {
+            goal->current_stage = landed;
             log_message(LOG_INFO,
                         "[TRACKER - HERMES] Multi-stage goal '%s' advanced to stage %d via advancement event.\n",
                         goal->root_name, goal->current_stage);

@@ -1231,8 +1231,7 @@
 					"type":	"stat",
 					"root_name":	"minecraft:picked_up/minecraft:trident",
 					"target":	1,
-					"hide_progress":	true,
-					"complete_with_next":	true
+					"hide_progress":	true
 				}, {
 					"stage_id":	"2",
 					"icon":	"blocks/Lightning_Rod_(U)_JE3.png",
