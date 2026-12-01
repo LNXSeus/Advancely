@@ -5102,21 +5102,37 @@ settings_tooltip(tooltip_buffer); \
 
                         // Per-type pop trigger. Only the counting types can pop mid-progress, so the
                         // rest (advancements, recipes, unlocks, criteria) are left out: they have
-                        // nothing but a done flag and always pop on completion.
+                        // nothing but a done flag and always pop on completion. A counting type only
+                        // pops through goals picked in its own dropdown, so it is listed once one is.
                         auto progress_type_shown = [&](int i) -> bool {
-                            return scc[i].total > 0 && compact_type_has_progress((OverlayCompactCounterType) i);
+                            if (scc[i].total <= 0 || !compact_type_has_progress((OverlayCompactCounterType) i))
+                                return false;
+                            for (int k = 0; k < temp_settings.compact_stack_item_count; k++)
+                                if ((int) temp_settings.compact_stack_items[k].kind == i) return true;
+                            return false;
                         };
                         int progress_sel_count = 0, progress_present = 0;
+                        char progress_template_types[256] = "";
                         for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++) {
+                            if (scc[i].total > 0 && compact_type_has_progress((OverlayCompactCounterType) i)) {
+                                size_t used = strlen(progress_template_types);
+                                snprintf(progress_template_types + used, sizeof(progress_template_types) - used,
+                                         "%s%s", used > 0 ? ", " : "", scc[i].label);
+                            }
                             if (!progress_type_shown(i)) continue;
                             progress_present++;
                             if (temp_settings.compact_stack_pop_on_progress[i]) progress_sel_count++;
                         }
-                        if (progress_present > 0) {
+                        if (progress_template_types[0] != '\0') {
                             static int s_stack_progress_anchor = -1;
+                            bool progress_disabled = (progress_present == 0);
                             char progress_preview[48];
-                            snprintf(progress_preview, sizeof(progress_preview), "%d selected", progress_sel_count);
-                            if (ImGui::BeginCombo("Pop On Stat Progress", progress_preview)) {
+                            if (progress_disabled)
+                                snprintf(progress_preview, sizeof(progress_preview), "No goals selected");
+                            else
+                                snprintf(progress_preview, sizeof(progress_preview), "%d selected", progress_sel_count);
+                            if (progress_disabled) ImGui::BeginDisabled();
+                            if (ImGui::BeginCombo("Pop On Count", progress_preview)) {
                                 for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++) {
                                     if (!progress_type_shown(i)) continue;
                                     bool sel = temp_settings.compact_stack_pop_on_progress[i];
@@ -5137,22 +5153,35 @@ settings_tooltip(tooltip_buffer); \
                                 }
                                 ImGui::EndCombo();
                             }
-                            if (settings_tooltip_wanted()) {
+                            if (progress_disabled) ImGui::EndDisabled();
+                            if (settings_tooltip_wanted(ImGuiHoveredFlags_AllowWhenDisabled)) {
                                 char compact_pop_progress_tooltip_buffer[1024];
-                                snprintf(compact_pop_progress_tooltip_buffer,
-                                         sizeof(compact_pop_progress_tooltip_buffer),
-                                         "Only affects goals already selected in the dropdowns above; it doesn't\n"
-                                         "make a goal pop by itself.\n"
-                                         "Checked: the type pops every time it counts up, so the stack follows a\n"
-                                         "goal as it climbs. Unchecked: it only pops once the goal completes.\n"
-                                         "A multi-stage goal always pops each time it clears a stage; checked, it\n"
-                                         "also pops on every count inside a stat stage.\n"
-                                         "Shift+Click to range-select.\n"
-                                         "Default: %s", DEFAULT_COMPACT_STACK_POP_ON_PROGRESS
-                                                            ? "all types pop on progress"
-                                                            : "completion only");
+                                if (progress_disabled) {
+                                    snprintf(compact_pop_progress_tooltip_buffer,
+                                             sizeof(compact_pop_progress_tooltip_buffer),
+                                             "Disabled because no goal it applies to is selected yet.\n"
+                                             "Select at least one goal of these types in the dropdowns above:\n"
+                                             "%s\n"
+                                             "Each type then appears here, already checked by default.",
+                                             progress_template_types);
+                                } else {
+                                    snprintf(compact_pop_progress_tooltip_buffer,
+                                             sizeof(compact_pop_progress_tooltip_buffer),
+                                             "Only affects goals already selected in the dropdowns above; it doesn't\n"
+                                             "make a goal pop by itself. A type is listed once at least one of its\n"
+                                             "goals is selected there.\n"
+                                             "Checked: the type pops every time it counts up, so the stack follows a\n"
+                                             "goal as it climbs. Unchecked: it only pops once the goal completes.\n"
+                                             "A multi-stage goal always pops each time it clears a stage; checked, it\n"
+                                             "also pops on every count inside a stat stage.\n"
+                                             "Shift+Click to range-select.\n"
+                                             "Default: %s", DEFAULT_COMPACT_STACK_POP_ON_PROGRESS
+                                                                ? "all types pop on progress"
+                                                                : "completion only");
+                                }
                                 settings_tooltip(compact_pop_progress_tooltip_buffer);
                             }
+                            if (progress_disabled) ImGui::BeginDisabled();
                             ImGui::SameLine();
                             if (ImGui::SmallButton("All##stackprogall"))
                                 for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++)
@@ -5161,6 +5190,7 @@ settings_tooltip(tooltip_buffer); \
                             if (ImGui::SmallButton("None##stackprognone"))
                                 for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++)
                                     if (progress_type_shown(i)) temp_settings.compact_stack_pop_on_progress[i] = false;
+                            if (progress_disabled) ImGui::EndDisabled();
                         }
                     }
 

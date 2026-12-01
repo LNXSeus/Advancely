@@ -906,7 +906,7 @@ struct AppSettings {
     bool compact_stack_pop_on_progress[COMPACT_COUNTER_TYPE_COUNT];
     // Draw the [o]/[a]/[x] completion markers on manually- and auto-completable goals (both the panel's
     // count line and the pop-out stack). Off also stops a bare completion from popping a line, since with
-    // no marker the line looks identical before and after; value changes still pop when Pop On Stat Progress is on.
+    // no marker the line looks identical before and after; value changes still pop when Pop On Count is on.
     bool compact_show_completion_markers;
     float compact_stack_row_gap; // On-screen px between the panel and the pop-out stack below it.
     int compact_stack_max_lines; // Line budget for the stack below the panel (a 2-line group uses 2).

@@ -1560,7 +1560,7 @@ static unsigned long long compact_enc(long long progress, bool done) {
 // The progress a goal contributes to its pop test (compact_enc), which is all the encoded value is
 // used for - the line's text is built separately, so it always shows the real numbers.
 //
-// A counting type whose "Pop On Stat Progress" is off contributes nothing here, leaving the done bit as the
+// A counting type whose "Pop On Count" is off contributes nothing here, leaving the done bit as the
 // only thing that can raise its encoded value: it pops once, on completion, instead of on every
 // increment. Types that are only ever done-or-not have no progress to drop and are unaffected.
 // Multi-stage goals pass their in-stage stat progress through this and keep the stage index outside
