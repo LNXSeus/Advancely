@@ -1202,13 +1202,15 @@
 					"icon":	"blocks/Lodestone_JE1_BE1.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:nether/use_lodestone",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"2",
 					"icon":	"items/netherite_hoe_20w14infinite.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:husbandry/obtain_netherite_hoe",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"3",
 					"icon":	"items/netherite_chestplate_1.20.2.png",
@@ -1281,13 +1283,15 @@
 					"icon":	"items/honey_bottle_1.15.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:husbandry/safely_harvest_honey",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"3",
 					"icon":	"blocks/Honey_Block_JE1_BE2.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:adventure/honey_block_slide",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"4",
 					"icon":	"animals/bee.png",

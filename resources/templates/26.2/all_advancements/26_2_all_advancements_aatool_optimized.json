@@ -1733,7 +1733,8 @@
 					"icon":	"items/netherite_hoe_20w14infinite.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:husbandry/obtain_netherite_hoe",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"3",
 					"icon":	"items/netherite_chestplate_20w14infinite.png",
@@ -1818,13 +1819,15 @@
 					"icon":	"items/honey_bottle_1.15.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:husbandry/safely_harvest_honey",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"4",
 					"icon":	"blocks/Honey_Block_JE1_BE2.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:adventure/honey_block_slide",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"5",
 					"icon":	"animals/bee.png",

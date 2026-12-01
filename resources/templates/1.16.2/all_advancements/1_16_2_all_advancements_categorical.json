@@ -1681,17 +1681,20 @@
 					"type":	"criterion",
 					"parent_advancement":	"minecraft:husbandry/bred_all_animals",
 					"root_name":	"minecraft:bee",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"4",
 					"type":	"advancement",
 					"root_name":	"minecraft:husbandry/safely_harvest_honey",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"5",
 					"type":	"advancement",
 					"root_name":	"minecraft:adventure/honey_block_slide",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"6",
 					"type":	"criterion",
@@ -1847,7 +1850,8 @@
 					"icon":	"items/honey_bottle_25w14craftmine.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:husbandry/safely_harvest_honey",
-					"target":	3
+					"target":	3,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"4",
 					"icon":	"blocks/Honey_Block_JE1_BE2.png",
