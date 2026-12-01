@@ -1560,7 +1560,7 @@ static unsigned long long compact_enc(long long progress, bool done) {
 // The progress a goal contributes to its pop test (compact_enc), which is all the encoded value is
 // used for - the line's text is built separately, so it always shows the real numbers.
 //
-// A counting type whose "Pop On Progress" is off contributes nothing here, leaving the done bit as the
+// A counting type whose "Pop On Stat Progress" is off contributes nothing here, leaving the done bit as the
 // only thing that can raise its encoded value: it pops once, on completion, instead of on every
 // increment. Types that are only ever done-or-not have no progress to drop and are unaffected.
 // Multi-stage goals pass their in-stage stat progress through this and keep the stage index outside
@@ -2050,12 +2050,18 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
                 snprintf(itext, sizeof(itext), "%s%s%s%s", gname, gsep, st->display_text, st_suffix);
             }
             snprintf(key, sizeof(key), "ms|%s", g->root_name);
-            // Only the in-stage stat counts as this goal's progress; the stage index always moves the
-            // encoded value, so a completion-only multi-stage goal still pops on every stage it clears.
+            // Only the in-stage stat counts as this goal's progress; the number of cleared stages always
+            // moves the encoded value, so a completion-only multi-stage goal still pops on every stage it
+            // clears, including one finished ahead of the stage the goal stands on.
             int enc_prog = (int) compact_pop_progress(settings, COMPACT_COUNTER_MULTISTAGE, stat_prog);
+            int cleared = 0;
+            for (int j = 0; j < g->stage_count; j++) {
+                if (g->stages && g->stages[j] && g->stages[j]->satisfied) cleared++;
+            }
+            if (cleared < stage) cleared = stage;
             // Multi-stage goals have no per-player contributor stamp, so no face (as on the tracker).
             consider(COMPACT_COUNTER_MULTISTAGE, COMPACT_COUNTER_MULTISTAGE, g->root_name, key,
-                     compact_ms_pack(stage, enc_prog), done, false,
+                     compact_ms_pack(cleared, enc_prog), done, false,
                      nullptr, nullptr, icon, itext, false, nullptr);
         }
         for (int i = 0; i < td->counter_goal_count; i++) {

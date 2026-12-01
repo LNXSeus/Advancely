@@ -488,6 +488,7 @@ struct SubGoal {
     // Stored so recalculation paths (e.g. manual custom-goal toggles) that lack player files can re-derive
     // current_stage from (game trigger OR linked goals) and regress as well as advance. Stat stages instead
     // re-derive live from current_stat_progress, so this flag is only authoritative for non-stat stages.
+    bool satisfied;
 
     // Auto-completion via linked goals (used for non-final stages, like sub-stats/custom goals)
     int linked_goal_count;

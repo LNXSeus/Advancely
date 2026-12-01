@@ -4072,6 +4072,9 @@ static int ms_compute_current_stage(MultiStageGoal *goal, std::vector<bool> &bas
             base_satisfied[j] = true;
         }
     }
+    for (int j = 0; j < n; j++) {
+        if (goal->stages[j]) goal->stages[j]->satisfied = base_satisfied[j];
+    }
     // Leading run of satisfied stages (the final MANUAL stage never counts).
     int stage = 0;
     for (int j = 0; j < n; j++) {
@@ -5709,6 +5712,7 @@ static void coop_reset_template_progress(Tracker *t, TemplateData *td) {
             td->multi_stage_goals[i]->stages[j]->current_stat_progress = 0;
             td->multi_stage_goals[i]->stages[j]->coop_completed = false;
             td->multi_stage_goals[i]->stages[j]->game_trigger_met = false;
+            td->multi_stage_goals[i]->stages[j]->satisfied = false;
             td->multi_stage_goals[i]->stages[j]->stat_counting = false;
         }
     }

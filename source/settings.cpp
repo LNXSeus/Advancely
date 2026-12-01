@@ -5116,7 +5116,7 @@ settings_tooltip(tooltip_buffer); \
                             static int s_stack_progress_anchor = -1;
                             char progress_preview[48];
                             snprintf(progress_preview, sizeof(progress_preview), "%d selected", progress_sel_count);
-                            if (ImGui::BeginCombo("Pop On Progress", progress_preview)) {
+                            if (ImGui::BeginCombo("Pop On Stat Progress", progress_preview)) {
                                 for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++) {
                                     if (!progress_type_shown(i)) continue;
                                     bool sel = temp_settings.compact_stack_pop_on_progress[i];
@@ -5138,15 +5138,16 @@ settings_tooltip(tooltip_buffer); \
                                 ImGui::EndCombo();
                             }
                             if (settings_tooltip_wanted()) {
-                                char compact_pop_progress_tooltip_buffer[700];
+                                char compact_pop_progress_tooltip_buffer[1024];
                                 snprintf(compact_pop_progress_tooltip_buffer,
                                          sizeof(compact_pop_progress_tooltip_buffer),
+                                         "Only affects goals already selected in the dropdowns above; it doesn't\n"
+                                         "make a goal pop by itself.\n"
                                          "Checked: the type pops every time it counts up, so the stack follows a\n"
-                                         "goal as it climbs. Unchecked: it only pops once the goal completes -\n"
-                                         "for a multi-stage goal, each time it clears a stage.\n"
-                                         "Only types that count toward a target are listed. Advancements, recipes,\n"
-                                         "unlocks and criteria are either done or not, so they always pop on\n"
-                                         "completion. Shift+Click to range-select.\n"
+                                         "goal as it climbs. Unchecked: it only pops once the goal completes.\n"
+                                         "A multi-stage goal always pops each time it clears a stage; checked, it\n"
+                                         "also pops on every count inside a stat stage.\n"
+                                         "Shift+Click to range-select.\n"
                                          "Default: %s", DEFAULT_COMPACT_STACK_POP_ON_PROGRESS
                                                             ? "all types pop on progress"
                                                             : "completion only");
