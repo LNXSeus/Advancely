@@ -1108,6 +1108,13 @@ struct AppSettings {
  */
 MC_Version settings_get_version_from_string(const char *version_str);
 
+/**
+ * @brief Whether Hermes live tracking is in use: ticked, and the template version is 1.14 or newer.
+ * Older versions run on Legacy Fabric, which Hermes doesn't support, so the checkbox is hidden there
+ * and the saved choice is kept for when a newer version is picked again.
+ */
+bool settings_hermes_enabled(const AppSettings *settings);
+
 // settings.json key of each overlay_show_hidden_type entry, indexed by OverlayHiddenType.
 extern const char *const OVERLAY_HIDDEN_TYPE_KEYS[OVERLAY_HIDDEN_TYPE_COUNT];
 

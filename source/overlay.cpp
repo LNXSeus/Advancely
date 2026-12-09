@@ -3929,7 +3929,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 // real-time updates are coming from Hermes and this timer only represents
                 // the time since the last full game-save sync from disk.
                 snprintf(temp_chunk, sizeof(temp_chunk), "%s %s",
-                         settings->using_hermes ? "Synced:" : "Upd:", formatted_update_time);
+                         settings_hermes_enabled(settings) ? "Synced:" : "Upd:", formatted_update_time);
                 add_component(temp_chunk);
             }
         }

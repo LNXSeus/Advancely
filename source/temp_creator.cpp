@@ -6620,7 +6620,8 @@ void temp_creator_request_import(const char *zip_path) {
 struct CalcPreviewSource {
     const Tracker *tracker; // Its stats file and the live Hermes values of its current world
     bool version_matches; // The tracker runs the template's Minecraft version, so the stat keys line up
-    bool modern; // 1.13+ nests stats as "stats" -> category -> item, older versions use flat keys
+    MC_Version version; // The template's version, which decides the stats file's format
+    const char *baseline_user; // 1.6.4 and older without StatsPerWorld: whose world baseline to subtract
 };
 
 // The parsed stats file behind the preview. Re-read only when the file changes, checked at most once a
@@ -6651,10 +6652,20 @@ struct CalcPreviewCache {
 static CalcPreviewCache s_calc_preview_cache;
 
 // One ingredient's value in the preview's stats file, 0 when the player doesn't have the stat yet.
-static double tc_calc_preview_value(const cJSON *stats_json, const char *root_name, bool modern) {
+static double tc_calc_preview_value(const cJSON *stats_json, const char *root_name, MC_Version version) {
     if (!stats_json) return 0.0;
     const cJSON *entry = nullptr;
-    if (modern) {
+    if (version <= MC_VERSION_1_6_4) {
+        const cJSON *stats_change = cJSON_GetObjectItem(stats_json, "stats-change");
+        const cJSON *stat_entry;
+        cJSON_ArrayForEach(stat_entry, stats_change) {
+            const cJSON *item = stat_entry->child;
+            if (item && item->string && strcmp(item->string, root_name) == 0) {
+                entry = item;
+                break;
+            }
+        }
+    } else if (version >= MC_VERSION_1_13) {
         const char *slash = strchr(root_name, '/');
         if (!slash) return 0.0;
         std::string category(root_name, slash - root_name);
@@ -6676,10 +6687,19 @@ static void tc_render_calc_preview(const EditorTrackableItem &crit, const CalcPr
     const cJSON *stats_json = (source.version_matches && has_world)
                                   ? s_calc_preview_cache.get(source.tracker->stats_path)
                                   : nullptr;
-    // 1.13+ files nest everything under "stats", older ones are flat: the other format means the world
-    // runs a different Minecraft version than the tracker is set to.
-    const bool format_matches = !stats_json || stats_json->child == nullptr ||
-                                ((cJSON_IsObject(cJSON_GetObjectItem(stats_json, "stats")) != 0) == source.modern);
+    // 1.13+ files nest everything under "stats", 1.6.4 and older list them in "stats-change", the ones
+    // between are flat: another format means the world runs a different Minecraft version.
+    bool format_matches = !stats_json || stats_json->child == nullptr;
+    if (!format_matches) {
+        if (source.version <= MC_VERSION_1_6_4) {
+            format_matches = cJSON_IsArray(cJSON_GetObjectItem(stats_json, "stats-change"));
+        } else if (source.version >= MC_VERSION_1_13) {
+            format_matches = cJSON_IsObject(cJSON_GetObjectItem(stats_json, "stats"));
+        } else {
+            format_matches = !cJSON_GetObjectItem(stats_json, "stats") &&
+                             !cJSON_GetObjectItem(stats_json, "stats-change");
+        }
+    }
     if (!source.version_matches) {
         snprintf(text, sizeof(text), "Result: tracker runs another version");
     } else if (!has_world) {
@@ -6689,15 +6709,25 @@ static void tc_render_calc_preview(const EditorTrackableItem &crit, const CalcPr
     } else {
         for (const auto &ing: crit.ingredients) {
             if (ing.letter < 'A' || ing.letter > 'Z') continue;
-            double value = tc_calc_preview_value(stats_json, ing.root_name, source.modern);
+            double value = tc_calc_preview_value(stats_json, ing.root_name, source.version);
             double live;
             if (tracker_hermes_live_stat(source.tracker, ing.root_name, &live) && live > value) value = live;
-            values[ing.letter - 'A'] = value;
+            if (source.baseline_user)
+                value -= tracker_legacy_stat_baseline(source.tracker, source.baseline_user, ing.root_name);
+            values[ing.letter - 'A'] = value > 0.0 ? value : 0.0;
         }
         const double exact = calc_formula_evaluate(crit.formula.c_str(), values, tc_calc_known_mask(crit));
         const int shown = calc_result_to_progress(exact, crit.allow_negative);
         if (std::fabs(exact - (double) shown) > 1e-9) {
-            snprintf(text, sizeof(text), "Result: %d (%.3f)", shown, exact);
+            char exact_text[48];
+            snprintf(exact_text, sizeof(exact_text), "%.3f", exact);
+            if (strchr(exact_text, '.')) {
+                char *end = exact_text + strlen(exact_text) - 1;
+                while (*end == '0') *end-- = '\0';
+                if (*end == '.') *end = '\0';
+            }
+            if (strcmp(exact_text, "-0") == 0) snprintf(exact_text, sizeof(exact_text), "0");
+            snprintf(text, sizeof(text), "Result: %d (%s)", shown, exact_text);
         } else {
             snprintf(text, sizeof(text), "Result: %d", shown);
         }
@@ -6729,7 +6759,8 @@ static void tc_render_calc_preview(const EditorTrackableItem &crit, const CalcPr
         } else {
             int p = snprintf(tooltip_buffer, sizeof(tooltip_buffer),
                              "The result in the tracker's current world.\n"
-                             "Uses the live Hermes values, otherwise the last saved stats.\n");
+                             "Uses the live Hermes values, otherwise the last saved stats.\n%s",
+                             source.baseline_user ? "Each ingredient counts from when the world was loaded.\n" : "");
             for (const auto &ing: crit.ingredients) {
                 if (p < 0 || p >= (int) sizeof(tooltip_buffer)) break;
                 if (ing.letter < 'A' || ing.letter > 'Z') continue;
@@ -7519,21 +7550,34 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
     const CalcPreviewSource calc_preview = {
         t,
         settings_get_version_from_string(app_settings->version_str) == creator_selected_version,
-        creator_selected_version >= MC_VERSION_1_13
+        creator_selected_version,
+        (creator_selected_version <= MC_VERSION_1_6_4 && !app_settings->using_stats_per_world_legacy)
+            ? app_settings->local_player.username
+            : nullptr
     };
 
     auto open_calc_ingredient_import = [&](int stat_index, int crit_index) {
+        const bool legacy = creator_selected_version <= MC_VERSION_1_6_4;
         char start_path[MAX_PATH_LENGTH];
-        snprintf(start_path, sizeof(start_path), "%s/%s/stats/", t->saves_path, t->world_name);
+        char parent_dir[MAX_PATH_LENGTH];
+        if (legacy && !app_settings->using_stats_per_world_legacy &&
+            get_parent_directory(t->saves_path, parent_dir, sizeof(parent_dir), 1)) {
+            snprintf(start_path, sizeof(start_path), "%s/stats/", parent_dir);
+        } else {
+            snprintf(start_path, sizeof(start_path), "%s/%s/stats/", t->saves_path, t->world_name);
+        }
 #ifdef __APPLE__
         const char *json_filter[2] = {"*.json", "public.json"};
+        const char *dat_filter[2] = {"*.dat", "public.data"};
         int filter_count = 2;
 #else
         const char *json_filter[1] = {"*.json"};
+        const char *dat_filter[1] = {"*.dat"};
         int filter_count = 1;
 #endif
         const char *selection = tinyfd_openFileDialog("Select Player Stats File", start_path, filter_count,
-                                                      json_filter, "JSON files", 0);
+                                                      legacy ? dat_filter : json_filter,
+                                                      legacy ? "DAT files" : "JSON files", 0);
         if (!selection) return;
         import_error_message[0] = '\0';
         if (parse_player_stats_for_import(selection, creator_selected_version, importable_stats,
@@ -8411,8 +8455,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                     break;
                 case SCOPE_STATS:
                     ind_hidden = ind_row1 = ind_row23 = ind_pos = ind_desc = true;
-                    ind_multi = ind_subh = ind_post = true;
-                    ind_calc = creator_selected_version > MC_VERSION_1_6_4;
+                    ind_multi = ind_subh = ind_post = ind_calc = true;
                     break;
                 case SCOPE_UNLOCKS:
                 case SCOPE_CUSTOM:
@@ -8423,7 +8466,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                 case SCOPE_ADVANCEMENT_DETAILS:
                 case SCOPE_STAT_DETAILS:
                     ind_hidden = ind_row1 = ind_pos = true;
-                    ind_calc = current_search_scope == SCOPE_STAT_DETAILS && creator_selected_version > MC_VERSION_1_6_4;
+                    ind_calc = current_search_scope == SCOPE_STAT_DETAILS;
                     break;
                 case SCOPE_MULTISTAGE_DETAILS:
                 case SCOPE_DECORATIONS:
@@ -15364,14 +15407,12 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     ImGui::SetTooltip("%s", hide_progress_tooltip_buffer);
                                 }
                             }
-                            if (creator_selected_version > MC_VERSION_1_6_4) {
-                                ImGui::PushID("simple_calc");
-                                if (tc_render_calc_stat_section(simple_crit, stat_cat.root_name, calc_preview, save_message_type)) {
-                                    open_calc_ingredient_import(
-                                        (int) (&stat_cat - current_template_data.stats.data()), 0);
-                                }
-                                ImGui::PopID();
+                            ImGui::PushID("simple_calc");
+                            if (tc_render_calc_stat_section(simple_crit, stat_cat.root_name, calc_preview, save_message_type)) {
+                                open_calc_ingredient_import(
+                                    (int) (&stat_cat - current_template_data.stats.data()), 0);
                             }
+                            ImGui::PopID();
                         } else {
                             ImGui::Text("Sub-Stats");
 
@@ -16128,8 +16169,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         ImGui::SetTooltip("%s", hide_progress_tooltip_buffer);
                                     }
                                 }
-                                if (creator_selected_version > MC_VERSION_1_6_4 &&
-                                    tc_render_calc_stat_section(crit, nullptr, calc_preview, save_message_type)) {
+                                if (tc_render_calc_stat_section(crit, nullptr, calc_preview, save_message_type)) {
                                     open_calc_ingredient_import(
                                         (int) (&stat_cat - current_template_data.stats.data()), (int) j);
                                 } {

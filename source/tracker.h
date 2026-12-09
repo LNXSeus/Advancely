@@ -540,6 +540,13 @@ void tracker_refresh_hermes_log(Tracker *t, const AppSettings *settings);
 bool tracker_hermes_live_stat(const Tracker *t, const char *root_name, double *value);
 
 /**
+ * @brief 1.6.4 and older: a player's value of a stat when the current world was loaded, which the
+ * tracker subtracts so stats count per world.
+ * @return 0 when there is no baseline for the player in the current world.
+ */
+int tracker_legacy_stat_baseline(const Tracker *t, const char *username, const char *root_name);
+
+/**
  * @brief Loads and parses all data from template and language files.
  *
  * It reads the main template JSON to get the structure of advancements, stats, and unlocks.
@@ -712,7 +719,7 @@ void tracker_update_coop_single_player_by_uuid(Tracker *t, const AppSettings *se
 
 /**
  * @brief Post-stamps the given UUID as the contributor on all completed
- * advancements and progressed sub-stats. Used by the singleplayer rebuild
+ * advancements and sub-stats with a non-zero value. Used by the singleplayer rebuild
  * path when the host is alone in a coop lobby, so contributor faces still
  * render in the All Players view.
  */

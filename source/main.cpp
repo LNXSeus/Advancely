@@ -3450,7 +3450,7 @@ int main(int argc, char *argv[]) {
             // Paused in the Visual Layout Editor, whose map shows every goal incomplete; the overlay
             // catches up with the next full update.
             PROFILE_BEGIN(hermes_poll, "hermes_poll");
-            if (app_settings.using_hermes && tracker->hermes_active && !tracker->is_visual_layout_editing) {
+            if (settings_hermes_enabled(&app_settings) && tracker->hermes_active && !tracker->is_visual_layout_editing) {
                 tracker_poll_hermes_log(tracker, &app_settings);
 
                 // If in-memory state changed and no full update is already pending,
@@ -3606,14 +3606,14 @@ int main(int argc, char *argv[]) {
                         // Check Hermes mismatch: if host uses Hermes, receiver must too
                         if (!mismatch && hm && cJSON_IsBool(hm)) {
                             bool host_hermes = cJSON_IsTrue(hm);
-                            if (host_hermes && !app_settings.using_hermes) {
+                            if (host_hermes && !settings_hermes_enabled(&app_settings)) {
                                 snprintf(coop_mismatch_msg, sizeof(coop_mismatch_msg),
                                          "The host is using the Hermes Mod (Live Tracking), but you don't "
                                          "have it enabled.\n\n"
                                          "Enable 'Using Hermes Mod (Live Tracking)' in the Paths & Templates "
                                          "tab and try joining again.");
                                 mismatch = true;
-                            } else if (!host_hermes && app_settings.using_hermes) {
+                            } else if (!host_hermes && settings_hermes_enabled(&app_settings)) {
                                 snprintf(coop_mismatch_msg, sizeof(coop_mismatch_msg),
                                          "You have the Hermes Mod enabled, but the host is not using it.\n\n"
                                          "Disable 'Using Hermes Mod (Live Tracking)' in the Paths & Templates "

@@ -72,7 +72,7 @@ static void update_coop_template_sync(const AppSettings *s) {
              s->version_str, s->category, s->optional_flag,
              stat_merge, stat_cb, custom,
              (unsigned long long) goal_hash,
-             s->using_hermes ? "true" : "false");
+             settings_hermes_enabled(s) ? "true" : "false");
     coop_net_set_template_sync(g_coop_ctx, buf);
 }
 
@@ -2395,68 +2395,47 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
                 }
             }
 
-            // Hermes Mod checkbox - available for all versions that support Fabric
+            // Hermes Mod checkbox: Hermes only exists for 1.14+ (older versions run on Legacy Fabric).
             // Disable when lobby is active (host or receiver)
-            if (hermes_net_active) ImGui::BeginDisabled();
-            ImGui::Checkbox("Using Hermes Mod (Live Tracking)", &temp_settings.using_hermes);
-            if (hermes_net_active) ImGui::EndDisabled();
-            if (settings_tooltip_wanted(hermes_net_active ? ImGuiHoveredFlags_AllowWhenDisabled : 0)) {
-                settings_rich_tooltip_begin();
-                ImGui::PushTextWrapPos(ImGui::GetFontSize() * 38.0f);
-                ImGui::TextUnformatted("Hermes Mod (by DuncanRuns, for Fabric)");
-                ImGui::Separator();
-                if (selected_version <= MC_VERSION_1_6_4) {
-                    // Whenever the mod gets released for 1.6.4 or lower
-                    ImGui::TextWrapped(
-                        "Hermes is a speedrun-legal Legacy Fabric mod that writes real-time game events to a "
-                        "ciphered log file inside each world's folder. When enabled, Advancely reads this "
-                        "log in addition to the normal game files, giving you near-instant updates "
-                        "instead of waiting for the game to save.\n\n"
-                        "How the two sources are combined:\n");
-                } else {
-                    // Whenever the mod gets released for mid-era and other versions after 1.6.4
+            if (selected_version >= MC_VERSION_1_14) {
+                if (hermes_net_active) ImGui::BeginDisabled();
+                ImGui::Checkbox("Using Hermes Mod (Live Tracking)", &temp_settings.using_hermes);
+                if (hermes_net_active) ImGui::EndDisabled();
+                if (settings_tooltip_wanted(hermes_net_active ? ImGuiHoveredFlags_AllowWhenDisabled : 0)) {
+                    settings_rich_tooltip_begin();
+                    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 38.0f);
+                    ImGui::TextUnformatted("Hermes Mod (by DuncanRuns, for Fabric)");
+                    ImGui::Separator();
                     ImGui::TextWrapped(
                         "Hermes is a speedrun-legal Fabric mod that writes real-time game events to a "
                         "ciphered log file inside each world's folder. When enabled, Advancely reads this "
                         "log in addition to the normal game files, giving you near-instant updates "
                         "instead of waiting for the game to save.\n\n"
                         "How the two sources are combined:\n");
-                }
-                // Achievements/Advancements
-                if (selected_version <= MC_VERSION_1_11_2) {
-                    ImGui::BulletText(
-                        "Achievements: Hermes only provides gained achievements, so to ensure\n"
-                        "  accuracy, Advancely will read the actual stats file and synchronize\n"
-                        "  when the game actually saves.");
-                } else {
-                    // modern versions
                     ImGui::BulletText(
                         "Advancements: Hermes only provides gained advancements/criteria, so to ensure\n"
                         "  accuracy, Advancely will read the actual advancements file and synchronize\n"
                         "  when the game actually saves.");
-                }
-                // Stats, version neutral
-                ImGui::BulletText(
-                    "Stats: Hermes provides real-time values for the stats it tracks. Stats that\n"
-                    "  Hermes intentionally omits (high-frequency ones like distance walked) are\n"
-                    "  still read from the regular game files as usual. Stats are also synchronized\n"
-                    "  when the game actually saves.");
-                if (selected_version > MC_VERSION_1_6_4) {
+                    ImGui::BulletText(
+                        "Stats: Hermes provides real-time values for the stats it tracks. Stats that\n"
+                        "  Hermes intentionally omits (high-frequency ones like distance walked) are\n"
+                        "  still read from the regular game files as usual. Stats are also synchronized\n"
+                        "  when the game actually saves.");
                     ImGui::BulletText(
                         "Co-op: only the Host's Hermes log is read. Everyone else keeps this on\n"
                         "  purely so their overlay shows 'Synced:' instead of 'Upd:'.");
-                }
-                ImGui::Spacing();
-                ImGui::TextDisabled("Requires Hermes to be installed and a world to be loaded.");
-                ImGui::TextDisabled("Harmless to leave on without Hermes: the log is simply never found.");
-                ImGui::TextDisabled("Default: %s", DEFAULT_USING_HERMES ? "Enabled" : "Disabled");
-                if (hermes_net_active) {
                     ImGui::Spacing();
-                    ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.4f, 1.0f),
-                                       "Cannot change while a lobby is active.");
+                    ImGui::TextDisabled("Requires Hermes to be installed and a world to be loaded.");
+                    ImGui::TextDisabled("Harmless to leave on without Hermes: the log is simply never found.");
+                    ImGui::TextDisabled("Default: %s", DEFAULT_USING_HERMES ? "Enabled" : "Disabled");
+                    if (hermes_net_active) {
+                        ImGui::Spacing();
+                        ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.4f, 1.0f),
+                                           "Cannot change while a lobby is active.");
+                    }
+                    ImGui::PopTextWrapPos();
+                    settings_rich_tooltip_end();
                 }
-                ImGui::PopTextWrapPos();
-                settings_rich_tooltip_end();
             }
 
             // --- SCANNING & UI LOGIC ---

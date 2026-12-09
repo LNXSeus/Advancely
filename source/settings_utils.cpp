@@ -424,6 +424,12 @@ MC_Version settings_get_version_from_string(const char *version_str) {
     return MC_VERSION_UNKNOWN;
 }
 
+bool settings_hermes_enabled(const AppSettings *settings) {
+    if (!settings || !settings->using_hermes) return false;
+    const MC_Version version = settings_get_version_from_string(settings->version_str);
+    return version != MC_VERSION_UNKNOWN && version >= MC_VERSION_1_14;
+}
+
 // Fills out[COMPACT_COUNTER_TYPE_COUNT] (indexed by OverlayCompactCounterType) with each Compact
 // counter category's completed/total and a version-correct label. total == 0 marks a category not
 // present. The rules mirror the tracker's section separators with the hiding mode set to "Show All":

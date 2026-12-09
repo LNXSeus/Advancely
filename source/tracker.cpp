@@ -1272,6 +1272,17 @@ tracker_ensure_player_legacy_baseline(Tracker *t, const AppSettings *settings,
     return tracker_capture_player_legacy_snapshot(t, settings, lower, stats_path, world_name);
 }
 
+int tracker_legacy_stat_baseline(const Tracker *t, const char *username, const char *root_name) {
+    const auto *map = t ? static_cast<const std::unordered_map<std::string, PlayerLegacySnapshot> *>(
+                              t->legacy_player_snapshots)
+                        : nullptr;
+    if (!map || !username || !root_name) return 0;
+    auto it = map->find(tracker_lower_username(username));
+    if (it == map->end() || it->second.snapshot_world_name != t->world_name) return 0;
+    auto stat = it->second.stat_baselines.find(root_name);
+    return stat != it->second.stat_baselines.end() ? stat->second : 0;
+}
+
 static void tracker_clear_legacy_player_snapshots(Tracker *t) {
     auto *map = tracker_legacy_snap_map(t);
     if (map) map->clear();
@@ -1766,6 +1777,41 @@ static int tracker_compute_progress_total(const TrackableCategory *adv) {
     return seen_count + ungrouped;
 }
 
+static int calc_stat_progress(const CalcStat *calc) {
+    double values[CALC_MAX_INGREDIENTS] = {};
+    for (int i = 0; i < calc->ingredient_count; i++) {
+        values[calc->ingredients[i].letter] = calc->ingredients[i].value;
+    }
+    return calc_result_to_progress(calc_formula_evaluate(calc->formula, values, calc->known_mask),
+                                   calc->allow_negative);
+}
+
+// <=1.6.4: the "stats-change" entry {"<id>": value} for one stat, nullptr when the player has none.
+static const cJSON *legacy_stats_change_entry(const cJSON *stats_change, const char *key) {
+    const cJSON *stat_entry;
+    cJSON_ArrayForEach(stat_entry, stats_change) {
+        const cJSON *item = stat_entry->child;
+        if (item && item->string && strcmp(item->string, key) == 0) return item;
+    }
+    return nullptr;
+}
+
+// <=1.6.4: stats count across worlds, so each ingredient counts from the world's baseline, like a plain stat.
+static int calc_stat_read_legacy(CalcStat *calc, const cJSON *stats_change,
+                                 const std::unordered_map<std::string, int> *stat_baselines) {
+    for (int i = 0; i < calc->ingredient_count; i++) {
+        CalcIngredient *ing = &calc->ingredients[i];
+        const cJSON *item = legacy_stats_change_entry(stats_change, ing->root_name);
+        double value = cJSON_IsNumber(item) ? item->valuedouble : 0.0;
+        if (stat_baselines) {
+            auto it = stat_baselines->find(ing->root_name);
+            if (it != stat_baselines->end()) value -= it->second;
+        }
+        ing->value = value > 0.0 ? value : 0.0;
+    }
+    return calc_stat_progress(calc);
+}
+
 /**
  * @brief (Era 1: 1.0-1.6.4) Parses legacy .dat stats files.
  *
@@ -1832,18 +1878,23 @@ static void tracker_update_stats_legacy(Tracker *t, const cJSON *player_stats_js
 
             // Always get live progress from file first
             sub_stat->progress = 0;
-            cJSON *stat_entry;
-            cJSON_ArrayForEach(stat_entry, stats_change) {
-                cJSON *item = stat_entry->child;
-                if (item && strcmp(item->string, sub_stat->root_name) == 0) {
-                    int baseline_val = 0;
-                    if (baseline) {
-                        auto it = baseline->stat_baselines.find(sub_stat->root_name);
-                        if (it != baseline->stat_baselines.end()) baseline_val = it->second;
+            if (sub_stat->calc) {
+                sub_stat->progress = calc_stat_read_legacy(sub_stat->calc, stats_change,
+                                                           baseline ? &baseline->stat_baselines : nullptr);
+            } else {
+                cJSON *stat_entry;
+                cJSON_ArrayForEach(stat_entry, stats_change) {
+                    cJSON *item = stat_entry->child;
+                    if (item && strcmp(item->string, sub_stat->root_name) == 0) {
+                        int baseline_val = 0;
+                        if (baseline) {
+                            auto it = baseline->stat_baselines.find(sub_stat->root_name);
+                            if (it != baseline->stat_baselines.end()) baseline_val = it->second;
+                        }
+                        int diff = item->valueint - baseline_val;
+                        sub_stat->progress = diff > 0 ? diff : 0;
+                        break;
                     }
-                    int diff = item->valueint - baseline_val;
-                    sub_stat->progress = diff > 0 ? diff : 0;
-                    break;
                 }
             }
 
@@ -1902,15 +1953,6 @@ static void tracker_update_stats_legacy(Tracker *t, const cJSON *player_stats_js
     }
 
     cJSON_Delete(settings_json);
-}
-
-static int calc_stat_progress(const CalcStat *calc) {
-    double values[CALC_MAX_INGREDIENTS] = {};
-    for (int i = 0; i < calc->ingredient_count; i++) {
-        values[calc->ingredients[i].letter] = calc->ingredients[i].value;
-    }
-    return calc_result_to_progress(calc_formula_evaluate(calc->formula, values, calc->known_mask),
-                                   calc->allow_negative);
 }
 
 // 1.7.2 - 1.12.2: flat stat keys like "stat.mineBlock.minecraft.tnt".
@@ -2002,15 +2044,18 @@ static int calc_stat_progress_merged(Tracker *t, const CalcStat *calc, CoopStatM
     return merged;
 }
 
-// Co-op: stores one player's ingredient values from their stats file (1.7.2+).
+// Co-op: stores one player's ingredient values from their stats file.
 static void coop_store_calc_values(Tracker *t, const char *uuid, const cJSON *player_stats_json,
                                    MC_Version version) {
-    if (!player_stats_json || version <= MC_VERSION_1_6_4) return;
+    if (!player_stats_json) return;
     CalcPlayerValues *player = calc_player_values(t, uuid);
     if (!player) return;
+    const bool legacy = (version <= MC_VERSION_1_6_4);
     const bool modern = (version >= MC_VERSION_1_13);
     const cJSON *stats_obj = modern ? cJSON_GetObjectItem(player_stats_json, "stats") : nullptr;
     if (modern && !stats_obj) return;
+    const cJSON *stats_change = legacy ? cJSON_GetObjectItem(player_stats_json, "stats-change") : nullptr;
+    if (legacy && !cJSON_IsArray(stats_change)) return;
 
     for (int i = 0; i < t->template_data->stat_count; i++) {
         TrackableCategory *stat_cat = t->template_data->stats[i];
@@ -2021,7 +2066,9 @@ static void coop_store_calc_values(Tracker *t, const char *uuid, const cJSON *pl
             for (int k = 0; k < calc->ingredient_count; k++) {
                 const CalcIngredient *ing = &calc->ingredients[k];
                 const cJSON *entry = nullptr;
-                if (modern) {
+                if (legacy) {
+                    entry = legacy_stats_change_entry(stats_change, ing->root_name);
+                } else if (modern) {
                     if (ing->stat_category_key[0] == '\0') continue;
                     const cJSON *category_obj = cJSON_GetObjectItem(stats_obj, ing->stat_category_key);
                     entry = category_obj ? cJSON_GetObjectItem(category_obj, ing->stat_item_key) : nullptr;
@@ -6359,6 +6406,7 @@ static void coop_merge_stats_legacy(TemplateData *td, const cJSON *player_stats_
 
         for (int j = 0; j < stat_cat->criteria_count; j++) {
             TrackableItem *sub_stat = stat_cat->criteria[j];
+            if (sub_stat->calc) continue;
 
             cJSON *stat_entry;
             cJSON_ArrayForEach(stat_entry, stats_change) {
@@ -6945,7 +6993,7 @@ void tracker_update(Tracker *t, const AppSettings *settings) {
     // those back drops a stat, and the value coming back afterwards reads as fresh progress to the
     // compact stack, which pops the line a second time. Stats only count up inside a world, so a disk
     // value below the one we hold is stale: keep the higher. Off on a world change, where lower is real.
-    const bool hermes_stat_floor = settings->using_hermes && t->hermes_active && !world_changed;
+    const bool hermes_stat_floor = settings_hermes_enabled(settings) && t->hermes_active && !world_changed;
     // A Calculated Stat can go down, so its floor is kept per ingredient (raw game stats) instead.
     std::vector<int> stat_floor;
     std::vector<double> calc_floor;
@@ -7141,10 +7189,8 @@ static void coop_merge_one_player_from_disk(Tracker *t, const AppSettings *setti
         coop_merge_advancements_modern(t->template_data, player_adv_json, uuid);
         coop_merge_stats_modern(t->template_data, player_stats_json, settings->coop_stat_merge, version, uuid);
     }
-    if (version >= MC_VERSION_1_7_2) {
-        coop_store_calc_values(t, uuid, player_stats_json, version);
-        coop_merge_calc_stats(t, uuid, settings->coop_stat_merge);
-    }
+    coop_store_calc_values(t, uuid, player_stats_json, version);
+    coop_merge_calc_stats(t, uuid, settings->coop_stat_merge);
 
     // CRAFTMINE ONLY: combined view AND-merges into the group result; an
     // individual-player view applies this player's unlocks as-is.
@@ -7164,7 +7210,7 @@ static void coop_merge_one_player_from_disk(Tracker *t, const AppSettings *setti
     // This prevents double-counting when the first Hermes event arrives after
     // a file-based merge — without seeding, old_value would be 0 and the entire
     // file-based value would be added as a delta on top of the merged total.
-    if (hermes_cache && settings->using_hermes &&
+    if (hermes_cache && settings_hermes_enabled(settings) &&
         settings->coop_stat_merge == COOP_STAT_CUMULATIVE &&
         player_stats_json && uuid[0] != '\0') {
         std::string uuid_prefix = uuid;
@@ -7699,10 +7745,8 @@ void tracker_update_coop_single_player(Tracker *t, const AppSettings *settings, 
         coop_merge_advancements_modern(t->template_data, player_adv_json, player->uuid);
         coop_merge_stats_modern(t->template_data, player_stats_json, settings->coop_stat_merge, version, player->uuid);
     }
-    if (version >= MC_VERSION_1_7_2) {
-        coop_store_calc_values(t, player->uuid, player_stats_json, version);
-        coop_merge_calc_stats(t, player->uuid, settings->coop_stat_merge);
-    }
+    coop_store_calc_values(t, player->uuid, player_stats_json, version);
+    coop_merge_calc_stats(t, player->uuid, settings->coop_stat_merge);
 
     // CRAFTMINE ONLY: single-player view mirrors that player's unlocks as-is.
     if (version == MC_VERSION_25W14CRAFTMINE) {
@@ -7830,7 +7874,7 @@ void tracker_stamp_solo_coop_contributor(Tracker *t, const char *uuid) {
         for (int j = 0; j < stat_cat->criteria_count; j++) {
             TrackableItem *sub = stat_cat->criteria[j];
             if (!sub) continue;
-            if (sub->progress > 0) {
+            if (sub->progress != 0) {
                 strncpy(sub->highest_contributor_uuid, uuid,
                         sizeof(sub->highest_contributor_uuid) - 1);
                 sub->highest_contributor_uuid[sizeof(sub->highest_contributor_uuid) - 1] = '\0';
@@ -10004,7 +10048,7 @@ static void render_trackable_category_section(Tracker *t, const AppSettings *app
                 } else if (cat->criteria_count == 1 &&
                            settings->coop_stat_merge == COOP_STAT_HIGHEST) {
                     TrackableItem *only = cat->criteria[0];
-                    if (only && only->progress > 0 && only->highest_contributor_uuid[0] != '\0') {
+                    if (only && only->progress != 0 && only->highest_contributor_uuid[0] != '\0') {
                         face_uuid = only->highest_contributor_uuid;
                     }
                 }
@@ -10701,7 +10745,7 @@ static void render_trackable_category_section(Tracker *t, const AppSettings *app
                                                   g_coop_ctx &&
                                                   coop_net_get_state(g_coop_ctx) != COOP_NET_IDLE &&
                                                   crit->highest_contributor_uuid[0] != '\0' &&
-                                                  crit->progress > 0 &&
+                                                  crit->progress != 0 &&
                                                   t->zoom_level > settings->coop_face_lod_threshold;
                         bool stat_face_follows_text = settings->use_manual_layout && crit->text_pos.is_set;
                         if (stat_face_eligible && !stat_face_follows_text) {
@@ -14923,7 +14967,7 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
         snprintf(temp_chunk, sizeof(temp_chunk), "%s%s IGT%s%s %s",
                  info_sep, formatted_time,
                  info_sep,
-                 settings->using_hermes ? "Synced:" : "Upd:",
+                 settings_hermes_enabled(settings) ? "Synced:" : "Upd:",
                  formatted_update_time);
         strncat(info_buffer, temp_chunk, sizeof(info_buffer) - strlen(info_buffer) - 1);
     }
@@ -15177,8 +15221,7 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
         ImGui::BulletText("multi         - multi-stat categories (with sub-stats)");
         ImGui::BulletText("nor1          - multi-stats with sub-stats hidden from Row 1");
         ImGui::BulletText("post          - post-run statistics");
-        if (version >= MC_VERSION_1_7_2)
-            ImGui::BulletText("calc          - calculated stats & sub-stats (value from a formula)");
+        ImGui::BulletText("calc          - calculated stats & sub-stats (value from a formula)");
         ImGui::BulletText("pos / manual  - goals with custom manual-layout coordinates");
         ImGui::BulletText("desc          - goals with a description (hover them to read it)");
         ImGui::TextUnformatted("Row keywords match the overlay row a goal actually lands on, and show the\n"
@@ -16215,7 +16258,7 @@ void tracker_refresh_hermes_log(Tracker *t, const AppSettings *settings) {
     if (!t || !settings) return;
 
     // When Hermes is disabled, forget the file and reset state.
-    if (!settings->using_hermes) {
+    if (!settings_hermes_enabled(settings)) {
         t->hermes_log_path[0] = '\0';
         t->hermes_file_offset = 0;
         t->hermes_active = false;
@@ -16353,8 +16396,7 @@ static bool json_objects_differ(cJSON *obj1, cJSON *obj2) {
  * These match TrackableItem::stat_category_key / stat_item_key, which are
  * populated at load time by splitting root_name on '/'.
  *
- * Returns false if there is no ':' — indicating a legacy or mid-era key
- * that must be compared directly against root_name instead.
+ * Hermes only exists for 1.14+, so every key has this form; returns false for anything else.
  */
 static bool hermes_parse_stat_key(const char *hermes_key,
                                   char *h_cat, char *h_item,
@@ -16387,20 +16429,14 @@ static void hermes_store_live_stat(Tracker *t, const cJSON *data) {
     cJSON *value_json = cJSON_GetObjectItem(data, "value");
     if (!live || !cJSON_IsString(stat_key_json) || !cJSON_IsNumber(value_json)) return;
     char h_cat[192], h_item[192];
-    if (hermes_parse_stat_key(stat_key_json->valuestring, h_cat, h_item, sizeof(h_cat))) {
-        (*live)[std::string(h_cat) + "/" + h_item] = value_json->valuedouble;
-    } else {
-        (*live)[stat_key_json->valuestring] = value_json->valuedouble;
-    }
+    if (!hermes_parse_stat_key(stat_key_json->valuestring, h_cat, h_item, sizeof(h_cat))) return;
+    (*live)[std::string(h_cat) + "/" + h_item] = value_json->valuedouble;
 }
 
-// Whether a multi-stage stat stage tracks the stat a Hermes event just reported. Modern templates
-// spell the stat "category/item" and are matched against the event's already-split halves; mid-era
-// and legacy ones are a plain key compared directly.
-static bool hermes_stat_key_matches(const char *stage_root, bool is_modern,
-                                    const char *h_cat, const char *h_item, const char *hermes_key) {
+// Whether a multi-stage stat stage tracks the stat a Hermes event just reported: the stage spells the
+// stat "category/item" and is matched against the event's already-split halves.
+static bool hermes_stat_key_matches(const char *stage_root, const char *h_cat, const char *h_item) {
     if (!stage_root || stage_root[0] == '\0') return false;
-    if (!is_modern) return strcmp(stage_root, hermes_key) == 0;
 
     const char *slash = strchr(stage_root, '/');
     if (!slash) return false;
@@ -16420,10 +16456,8 @@ static bool hermes_stat_key_matches(const char *stage_root, bool is_modern,
 /**
  * Applies a single Hermes "stat" event to in-memory template data.
  *
- * Key format detection:
- *   Modern  (≥1.13): has ':', parsed into category/item, matched via
- *                    stat_category_key / stat_item_key on TrackableItem.
- *   Mid-era / Legacy: no ':', matched by direct strcmp against root_name.
+ * The key is parsed into category/item and matched via stat_category_key / stat_item_key on
+ * TrackableItem.
  *
  * After updating criteria, recalculates category-level completion counters.
  * Also updates the active SUBGOAL_STAT stage in any multi-stage goal.
@@ -16443,7 +16477,7 @@ static bool hermes_apply_stat_event(Tracker *t, const AppSettings *settings, con
     int new_value = (int) value_json->valuedouble;
 
     char h_cat[192], h_item[192];
-    bool is_modern = hermes_parse_stat_key(hermes_key, h_cat, h_item, sizeof(h_cat));
+    if (!hermes_parse_stat_key(hermes_key, h_cat, h_item, sizeof(h_cat))) return false;
 
     bool changed = false;
 
@@ -16458,18 +16492,9 @@ static bool hermes_apply_stat_event(Tracker *t, const AppSettings *settings, con
             TrackableItem *sub = stat_cat->criteria[j];
             if (!sub || sub->calc) continue;
 
-            bool matches = false;
-            if (is_modern) {
-                if (sub->stat_category_key[0] == '\0') continue;
-                matches = (strcmp(sub->stat_category_key, h_cat) == 0 &&
-                           strcmp(sub->stat_item_key, h_item) == 0);
-            } else {
-                // Legacy: "5242881", mid-era: "stat.pickup.minecraft.gold_block"
-                // Both stored verbatim in root_name.
-                matches = (strcmp(sub->root_name, hermes_key) == 0);
-            }
-
-            if (!matches) continue;
+            if (sub->stat_category_key[0] == '\0' || strcmp(sub->stat_category_key, h_cat) != 0 ||
+                strcmp(sub->stat_item_key, h_item) != 0)
+                continue;
 
             // Hermes value is always the cumulative total for one player.
             // In singleplayer: overwrite directly (only one player).
@@ -16530,7 +16555,7 @@ static bool hermes_apply_stat_event(Tracker *t, const AppSettings *settings, con
             for (int j = 0; j < goal->stage_count; j++) {
                 SubGoal *s = goal->stages[j];
                 if (!ms_stage_baseline_active(s)) continue;
-                if (!hermes_stat_key_matches(s->root_name, is_modern, h_cat, h_item, hermes_key)) continue;
+                if (!hermes_stat_key_matches(s->root_name, h_cat, h_item)) continue;
                 int seen = 0;
                 if (ms_stat_raw_for_player(t, event_uuid, goal, s, &seen) && new_value <= seen) continue;
                 coop_record_stat_stage_raw(t, event_uuid, goal, s, new_value);
@@ -16540,7 +16565,7 @@ static bool hermes_apply_stat_event(Tracker *t, const AppSettings *settings, con
             for (int j = goal->current_stage; j < goal->stage_count; j++) {
                 SubGoal *stage = goal->stages[j];
                 if (!stage || stage->type != SUBGOAL_STAT) continue;
-                if (!hermes_stat_key_matches(stage->root_name, is_modern, h_cat, h_item, hermes_key)) continue;
+                if (!hermes_stat_key_matches(stage->root_name, h_cat, h_item)) continue;
                 any_stage_matched = true;
 
                 // Hermes reports the stat's raw value, so it converts exactly as the disk path does. The
@@ -16629,7 +16654,7 @@ static bool hermes_apply_stat_event_cumulative(Tracker *t, const cJSON *data,
     if (delta == 0) return false;
 
     char h_cat[192], h_item[192];
-    bool is_modern = hermes_parse_stat_key(hermes_key, h_cat, h_item, sizeof(h_cat));
+    if (!hermes_parse_stat_key(hermes_key, h_cat, h_item, sizeof(h_cat))) return false;
 
     bool changed = false;
 
@@ -16645,16 +16670,9 @@ static bool hermes_apply_stat_event_cumulative(Tracker *t, const cJSON *data,
                 TrackableItem *sub = stat_cat->criteria[j];
                 if (!sub || sub->calc) continue;
 
-                bool matches = false;
-                if (is_modern) {
-                    if (sub->stat_category_key[0] == '\0') continue;
-                    matches = (strcmp(sub->stat_category_key, h_cat) == 0 &&
-                               strcmp(sub->stat_item_key, h_item) == 0);
-                } else {
-                    matches = (strcmp(sub->root_name, hermes_key) == 0);
-                }
-
-                if (!matches) continue;
+                if (sub->stat_category_key[0] == '\0' || strcmp(sub->stat_category_key, h_cat) != 0 ||
+                    strcmp(sub->stat_item_key, h_item) != 0)
+                    continue;
 
                 // Add the delta to the merged cumulative total
                 sub->progress += delta;
@@ -16695,26 +16713,7 @@ static bool hermes_apply_stat_event_cumulative(Tracker *t, const cJSON *data,
             SubGoal *stage = goal->stages[j];
             if (!stage || stage->type != SUBGOAL_STAT) continue;
 
-            bool matches = false;
-            if (is_modern) {
-                const char *slash = strchr(stage->root_name, '/');
-                if (!slash) continue;
-
-                char s_cat[192], s_item[192];
-                size_t cat_len = (size_t) (slash - stage->root_name);
-                if (cat_len == 0 || cat_len >= sizeof(s_cat)) continue;
-
-                strncpy(s_cat, stage->root_name, cat_len);
-                s_cat[cat_len] = '\0';
-                strncpy(s_item, slash + 1, sizeof(s_item) - 1);
-                s_item[sizeof(s_item) - 1] = '\0';
-
-                matches = (strcmp(s_cat, h_cat) == 0 && strcmp(s_item, h_item) == 0);
-            } else {
-                matches = (strcmp(stage->root_name, hermes_key) == 0);
-            }
-
-            if (!matches) continue;
+            if (!hermes_stat_key_matches(stage->root_name, h_cat, h_item)) continue;
             any_stage_matched = true;
 
             // The delta is already a count of what just happened, so it lands on the stage's total
@@ -16776,7 +16775,7 @@ static bool hermes_apply_calc_stat_event(Tracker *t, const cJSON *data, const ch
     const char *hermes_key = stat_key_json->valuestring;
     const double new_value = value_json->valuedouble;
     char h_cat[192], h_item[192];
-    bool is_modern = hermes_parse_stat_key(hermes_key, h_cat, h_item, sizeof(h_cat));
+    if (!hermes_parse_stat_key(hermes_key, h_cat, h_item, sizeof(h_cat))) return false;
 
     CalcPlayerValues *player = (view == CALC_VIEW_SOLO) ? nullptr : calc_player_values(t, player_uuid);
     if (view != CALC_VIEW_SOLO && !player) return false;
@@ -16795,12 +16794,9 @@ static bool hermes_apply_calc_stat_event(Tracker *t, const cJSON *data, const ch
             bool matched = false;
             for (int k = 0; k < calc->ingredient_count; k++) {
                 CalcIngredient *ing = &calc->ingredients[k];
-                bool matches = is_modern
-                                   ? (ing->stat_category_key[0] != '\0' &&
-                                      strcmp(ing->stat_category_key, h_cat) == 0 &&
-                                      strcmp(ing->stat_item_key, h_item) == 0)
-                                   : (strcmp(ing->root_name, hermes_key) == 0);
-                if (!matches) continue;
+                if (ing->stat_category_key[0] == '\0' || strcmp(ing->stat_category_key, h_cat) != 0 ||
+                    strcmp(ing->stat_item_key, h_item) != 0)
+                    continue;
                 matched = true;
                 if (view == CALC_VIEW_SOLO) {
                     if (new_value > ing->value) ing->value = new_value;
@@ -17060,7 +17056,7 @@ void tracker_recalculate_progress(Tracker *t, const AppSettings *settings) {
     // This is the live path: progress changed between game saves, so the play time frozen by the
     // call above is the one from the last save, not the one the run actually ended on. Mark it
     // provisional so the next save re-latches it (see tracker_refresh_igt).
-    if (!was_completed && t->template_data->run_completed && settings->using_hermes) {
+    if (!was_completed && t->template_data->run_completed && settings_hermes_enabled(settings)) {
         t->template_data->frozen_ticks_pending = true;
     }
 
@@ -17527,7 +17523,7 @@ static FILE *hermes_open_log(const Tracker *t) {
 
 
 void tracker_poll_hermes_log(Tracker *t, const AppSettings *settings) {
-    if (!settings->using_hermes || !t->hermes_active)
+    if (!settings_hermes_enabled(settings) || !t->hermes_active)
         return;
 
     FILE *play_log = hermes_open_log(t);
@@ -17639,7 +17635,7 @@ void tracker_poll_hermes_log(Tracker *t, const AppSettings *settings) {
 void tracker_hermes_replay_window(Tracker *t, const AppSettings *settings,
                                   long long window_ms) {
     if (!t || !settings) return;
-    if (!settings->using_hermes || !t->hermes_active) return;
+    if (!settings_hermes_enabled(settings) || !t->hermes_active) return;
     if (t->hermes_file_offset <= 0) return;
 
     FILE *play_log = hermes_open_log(t);
@@ -18518,7 +18514,7 @@ void tracker_update_title(Tracker *t, const AppSettings *settings) {
              category_chunk,
              progress_chunk, title_sep, formatted_time,
              title_sep,
-             settings->using_hermes ? "Synced:" : "Upd:",
+             settings_hermes_enabled(settings) ? "Synced:" : "Upd:",
              formatted_update_time);
 
     SDL_SetWindowTitle(t->window, title_buffer);
