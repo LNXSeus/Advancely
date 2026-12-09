@@ -267,6 +267,13 @@ static bool tc_language_text_different(const EditorLanguageTextRef &a, const Edi
     return false;
 }
 
+// One ingredient of a Calculated Stat: a game stat referred to by its letter in the formula. The
+// letter stays with the ingredient, so removing one never renames the others in the formula.
+struct EditorCalcIngredient {
+    char letter = 'A';
+    char root_name[192] = {};
+};
+
 // In-memory representation of a template for editing
 struct EditorTrackableItem {
     char root_name[192];
@@ -293,6 +300,13 @@ struct EditorTrackableItem {
     // Stat auto-completion via linked goals (only used for sub-stats)
     std::vector<EditorCounterLinkedGoal> linked_goals;
     LinkedGoalMode linked_goal_mode = LINKED_GOAL_AND;
+
+    // Calculated Stats (stats and sub-stats only): root_name is then the stat's own ID, not a game stat
+    // and the value comes from the formula over the ingredients.
+    bool calculated = false;
+    bool allow_negative = false;
+    std::vector<EditorCalcIngredient> ingredients;
+    std::string formula;
 
     ManualPos icon_pos = {};
     ManualPos text_pos = {};
@@ -793,8 +807,9 @@ static void draw_goal_row_status_tags(bool is_hidden, bool in_2nd_row, bool in_3
                                       bool substats_hidden_in_row1 = false,
                                       bool is_complex = false,
                                       bool has_description = false,
-                                      bool is_post_run = false) {
-    EditorRowTag tags[10];
+                                      bool is_post_run = false,
+                                      bool is_calculated = false) {
+    EditorRowTag tags[11];
     int n = 0;
     // Tag order mirrors the order of the checkboxes in the detail pane of every goal type:
     // Is Recipe, Hidden, Row 2 / Row 3, Multi-Stat Category, Post-Run Stat, Hide Sub-Stats from Row 1,
@@ -837,6 +852,11 @@ static void draw_goal_row_status_tags(bool is_hidden, bool in_2nd_row, bool in_3
         };
     if (manual_pos_set)
         tags[n++] = {"pos", IM_COL32(90, 210, 200, 255), "Has custom manual-layout coordinates"};
+    if (is_calculated)
+        tags[n++] = {
+            "calc", IM_COL32(170, 255, 70, 255),
+            "Calculated (the stat or one of its sub-stats takes its value from a formula)"
+        };
     if (has_description)
         tags[n++] = {
             "desc", IM_COL32(215, 215, 120, 255),
@@ -905,6 +925,18 @@ static bool subitem_indicator_matches_search(const EditorTrackableItem &c, const
                                              bool on_row1 = true) {
     return indicator_matches_search(search, c.is_hidden, on_row1 ? 1 : 0, false,
                                     c.icon_pos.is_set || c.text_pos.is_set || c.progress_pos.is_set);
+}
+
+// The "calc" tag: matches a Calculated Stat or sub-stat.
+static bool calc_keyword_matches_search(const EditorTrackableItem &c, const char *search) {
+    return c.calculated && search && (strcasecmp(search, "calc") == 0 || strcasecmp(search, "calculated") == 0);
+}
+
+static bool stat_has_calculated(const EditorTrackableCategory &stat) {
+    for (const auto &c: stat.criteria) {
+        if (c.calculated) return true;
+    }
+    return false;
 }
 
 // Complex advancement/achievement/recipe: one with criteria. Achievements only gained criteria in
@@ -1197,10 +1229,26 @@ static bool are_linked_goals_different(const std::vector<EditorCounterLinkedGoal
     return false;
 }
 
+// Ingredients kept in memory on an unticked stat are never saved, so they don't count as a change.
+static bool are_calc_stats_different(const EditorTrackableItem &a, const EditorTrackableItem &b) {
+    if (a.calculated != b.calculated) return true;
+    if (!a.calculated) return false;
+    if (a.allow_negative != b.allow_negative || a.formula != b.formula ||
+        a.ingredients.size() != b.ingredients.size())
+        return true;
+    for (size_t i = 0; i < a.ingredients.size(); i++) {
+        if (a.ingredients[i].letter != b.ingredients[i].letter ||
+            strcmp(a.ingredients[i].root_name, b.ingredients[i].root_name) != 0)
+            return true;
+    }
+    return false;
+}
+
 // Helper function to compare two EditorTrackableItem structs, custom goals and unlocks
 static bool are_editor_items_different(const EditorTrackableItem &a, const EditorTrackableItem &b,
                                        bool ignore_synced_layout = false) {
-    return strcmp(a.root_name, b.root_name) != 0 ||
+    return are_calc_stats_different(a, b) ||
+           strcmp(a.root_name, b.root_name) != 0 ||
            strcmp(a.display_name, b.display_name) != 0 ||
            strcmp(a.icon_path, b.icon_path) != 0 ||
            a.goal != b.goal ||
@@ -2440,6 +2488,70 @@ static void parse_editor_trackable_categories(cJSON *json_object,
 }
 
 
+// Reads a Calculated Stat's fields from a stat or sub-stat object. An ingredient without a usable
+// "id" takes the first letter still free.
+static void parse_editor_calc_stat(cJSON *json_obj, EditorTrackableItem &item) {
+    item.calculated = cJSON_IsTrue(cJSON_GetObjectItem(json_obj, "calculated"));
+    item.allow_negative = cJSON_IsTrue(cJSON_GetObjectItem(json_obj, "allow_negative"));
+    item.ingredients.clear();
+    item.formula.clear();
+    if (!item.calculated) return;
+
+    cJSON *formula = cJSON_GetObjectItem(json_obj, "formula");
+    if (cJSON_IsString(formula)) item.formula = formula->valuestring;
+
+    uint32_t used = 0;
+    cJSON *ing_json = nullptr;
+    cJSON_ArrayForEach(ing_json, cJSON_GetObjectItem(json_obj, "ingredients")) {
+        int letter = -1;
+        cJSON *id = cJSON_GetObjectItem(ing_json, "id");
+        if (cJSON_IsString(id) && id->valuestring[0] != '\0') {
+            char c = (char) toupper((unsigned char) id->valuestring[0]);
+            if (c >= 'A' && c <= 'Z' && !(used & (1u << (c - 'A')))) letter = c - 'A';
+        }
+        for (int l = 0; letter < 0 && l < CALC_MAX_INGREDIENTS; l++) {
+            if (!(used & (1u << l))) letter = l;
+        }
+        if (letter < 0) break;
+        used |= 1u << letter;
+
+        EditorCalcIngredient ing;
+        ing.letter = (char) ('A' + letter);
+        cJSON *root = cJSON_GetObjectItem(ing_json, "root_name");
+        if (cJSON_IsString(root)) {
+            strncpy(ing.root_name, root->valuestring, sizeof(ing.root_name) - 1);
+            ing.root_name[sizeof(ing.root_name) - 1] = '\0';
+        }
+        item.ingredients.push_back(ing);
+    }
+    std::sort(item.ingredients.begin(), item.ingredients.end(),
+              [](const EditorCalcIngredient &x, const EditorCalcIngredient &y) { return x.letter < y.letter; });
+}
+
+static void serialize_editor_calc_stat(cJSON *json_obj, const EditorTrackableItem &item) {
+    if (!item.calculated) return;
+    cJSON_AddBoolToObject(json_obj, "calculated", true);
+    if (item.allow_negative) cJSON_AddBoolToObject(json_obj, "allow_negative", true);
+    cJSON *ingredients = cJSON_CreateArray();
+    for (const auto &ing: item.ingredients) {
+        cJSON *ing_json = cJSON_CreateObject();
+        char id[2] = {ing.letter, '\0'};
+        cJSON_AddStringToObject(ing_json, "id", id);
+        cJSON_AddStringToObject(ing_json, "root_name", ing.root_name);
+        cJSON_AddItemToArray(ingredients, ing_json);
+    }
+    cJSON_AddItemToObject(json_obj, "ingredients", ingredients);
+    cJSON_AddStringToObject(json_obj, "formula", item.formula.c_str());
+}
+
+static uint32_t tc_calc_known_mask(const EditorTrackableItem &item) {
+    uint32_t mask = 0;
+    for (const auto &ing: item.ingredients) {
+        if (ing.letter >= 'A' && ing.letter <= 'Z') mask |= 1u << (ing.letter - 'A');
+    }
+    return mask;
+}
+
 // Specific parser for stats to handle simple vs complex structures
 static void parse_editor_stats(cJSON *json_object, std::vector<EditorTrackableCategory> &category_vector,
                                cJSON *lang_json) {
@@ -2529,6 +2641,7 @@ static void parse_editor_stats(cJSON *json_object, std::vector<EditorTrackableCa
 
                 // Parse sub-stat linked goals
                 parse_linked_goals(criterion_json, new_crit.linked_goals, new_crit.linked_goal_mode);
+                parse_editor_calc_stat(criterion_json, new_crit);
 
                 new_cat.criteria.push_back(new_crit);
             }
@@ -2550,6 +2663,11 @@ static void parse_editor_stats(cJSON *json_object, std::vector<EditorTrackableCa
 
             if (cJSON_IsNumber(target)) new_crit.goal = target->valueint;
             new_crit.hide_progress = cJSON_IsTrue(cJSON_GetObjectItem(category_json, "hide_progress"));
+            parse_editor_calc_stat(category_json, new_crit);
+            if (new_crit.calculated) {
+                strncpy(new_crit.root_name, new_cat.root_name, sizeof(new_crit.root_name) - 1);
+                new_crit.root_name[sizeof(new_crit.root_name) - 1] = '\0';
+            }
 
             // For simple stats, the criterion's display name is the same as the category's
             new_cat.criteria.push_back(new_crit);
@@ -3386,11 +3504,12 @@ static void serialize_editor_stats(cJSON *parent, const std::vector<EditorTracka
 
         if (cat.is_simple_stat && !cat.criteria.empty()) {
             const auto &crit = cat.criteria[0];
-            cJSON_AddStringToObject(cat_json, "root_name", crit.root_name);
+            cJSON_AddStringToObject(cat_json, "root_name", crit.calculated ? cat.root_name : crit.root_name);
             if (crit.goal != 0) {
                 cJSON_AddNumberToObject(cat_json, "target", crit.goal);
             }
             if (crit.goal > 0 && crit.hide_progress) cJSON_AddBoolToObject(cat_json, "hide_progress", true);
+            serialize_editor_calc_stat(cat_json, crit);
         } else {
             // Complex (multi-stat)
             if (cat.hide_substats_in_row1) {
@@ -3407,6 +3526,7 @@ static void serialize_editor_stats(cJSON *parent, const std::vector<EditorTracka
                     cJSON_AddNumberToObject(crit_json, "target", crit.goal);
                 }
                 if (crit.goal > 0 && crit.hide_progress) cJSON_AddBoolToObject(crit_json, "hide_progress", true);
+                serialize_editor_calc_stat(crit_json, crit);
                 // Serialize sub-stat linked goals
                 serialize_linked_goals(crit_json, crit.linked_goals, crit.linked_goal_mode);
                 save_editor_manual_pos(crit_json, "icon_pos", crit.icon_pos);
@@ -5121,6 +5241,7 @@ static size_t tc_history_entry_bytes(const EditorTemplate &d) {
             for (const auto &criterion: category.criteria) {
                 b += linked_bytes(criterion.linked_goals);
                 b += criterion.description.capacity();
+                b += criterion.ingredients.capacity() * sizeof(EditorCalcIngredient) + criterion.formula.capacity();
             }
         }
         return b;
@@ -5247,6 +5368,42 @@ static bool validate_and_save_template(const char *creator_version_str,
                 }
             }
             if (!validation_passed) break; // Stop checking categories
+        }
+    }
+    // --- Calculated Stats: an ID of their own, ingredients and a working formula ---
+    if (validation_passed) {
+        for (const auto &stat_cat: current_template_data.stats) {
+            for (const auto &crit: stat_cat.criteria) {
+                if (!crit.calculated) continue;
+                const char *where = stat_cat.is_simple_stat ? stat_cat.root_name : crit.root_name;
+                char formula_error[128] = "";
+                if (crit.root_name[0] == '\0') {
+                    snprintf(status_message, 256, "Error: A calculated stat in '%s' has no root name.",
+                             stat_cat.root_name);
+                } else if (crit.ingredients.empty()) {
+                    snprintf(status_message, 256, "Error: Calculated stat '%s' has no ingredients.", where);
+                } else {
+                    for (const auto &ing: crit.ingredients) {
+                        if (ing.root_name[0] == '\0') {
+                            snprintf(status_message, 256,
+                                     "Error: Ingredient %c of calculated stat '%s' has no stat root name.",
+                                     ing.letter, where);
+                            break;
+                        }
+                    }
+                    if (status_message[0] == '\0' &&
+                        !calc_formula_check(crit.formula.c_str(), tc_calc_known_mask(crit), formula_error,
+                                            sizeof(formula_error))) {
+                        snprintf(status_message, 256, "Error: Formula of calculated stat '%s': %s.", where,
+                                 formula_error);
+                    }
+                }
+                if (status_message[0] != '\0') {
+                    validation_passed = false;
+                    break;
+                }
+            }
+            if (!validation_passed) break;
         }
     }
     // Prevent orphaned/manual 'hidden_ms_stat_' entries for legacy versions.
@@ -6459,6 +6616,162 @@ void temp_creator_request_import(const char *zip_path) {
     s_pending_import_path[sizeof(s_pending_import_path) - 1] = '\0';
 }
 
+// Keeps the ingredients in letter order (A, B, C...), so one removed and added back returns to its place.
+static void tc_calc_insert_ingredient(EditorTrackableItem &crit, const EditorCalcIngredient &ing) {
+    auto it = crit.ingredients.begin();
+    while (it != crit.ingredients.end() && it->letter < ing.letter) ++it;
+    crit.ingredients.insert(it, ing);
+}
+
+/**
+ * @brief The Calculated Stat part of a stat's or sub-stat's details: the checkbox, and while it is on,
+ * Allow Negative, the ingredient rows and the formula with its live check.
+ * Ticking it moves the game stat into ingredient A. A simple stat then goes by its category key
+ * (category_key), a sub-stat keeps its root name as its ID (pass category_key as nullptr).
+ * Unticking keeps the ingredients and formula in memory, so ticking it again brings them back; only a
+ * ticked stat writes them to the file.
+ * @return true when the user asked to import ingredients from a player stats file.
+ */
+static bool tc_render_calc_stat_section(EditorTrackableItem &crit, const char *category_key,
+                                        SaveMessageType &save_message_type) {
+    bool import_requested = false;
+
+    bool calculated = crit.calculated;
+    if (ImGui::Checkbox("Calculated", &calculated)) {
+        if (calculated) {
+            if (crit.ingredients.empty() && crit.root_name[0] != '\0') {
+                EditorCalcIngredient first;
+                snprintf(first.root_name, sizeof(first.root_name), "%s", crit.root_name);
+                crit.ingredients.push_back(first);
+                if (crit.formula.empty()) crit.formula = "A";
+            }
+            if (category_key) snprintf(crit.root_name, sizeof(crit.root_name), "%s", category_key);
+        } else if (category_key && !crit.ingredients.empty()) {
+            snprintf(crit.root_name, sizeof(crit.root_name), "%s", crit.ingredients.front().root_name);
+        }
+        crit.calculated = calculated;
+        save_message_type = MSG_NONE;
+    }
+    if (ImGui::IsItemHovered()) {
+        char tooltip_buffer[768];
+        snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                 "Takes the value from a formula over other game stats (the ingredients)\n"
+                 "instead of a single game stat, e.g. gold blocks from ingots and blocks\n"
+                 "picked up, dropped and placed.\n\n"
+                 "Each ingredient gets a letter (A, B, C...) to use in the formula.\n"
+                 "The result is rounded to a whole number at the very end.\n"
+                 "Ticking it moves the current game stat into ingredient A.\n"
+                 "Unticking it keeps the ingredients and formula until the template is saved,\n"
+                 "so ticking it again brings them back.");
+        ImGui::SetTooltip("%s", tooltip_buffer);
+    }
+    if (!crit.calculated) return false;
+
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Allow Negative", &crit.allow_negative)) save_message_type = MSG_NONE;
+    if (ImGui::IsItemHovered()) {
+        char tooltip_buffer[256];
+        snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                 "Off by default: a result below 0 shows as 0.\n"
+                 "Tick it for a value that can really go below 0, like a net change.");
+        ImGui::SetTooltip("%s", tooltip_buffer);
+    }
+
+    ImGui::Text("Ingredients: %d", (int) crit.ingredients.size());
+    ImGui::SameLine();
+    uint32_t used = tc_calc_known_mask(crit);
+    int free_letter = -1;
+    for (int l = 0; l < CALC_MAX_INGREDIENTS && free_letter < 0; l++) {
+        if (!(used & (1u << l))) free_letter = l;
+    }
+    ImGui::BeginDisabled(free_letter < 0);
+    if (ImGui::Button("Add Ingredient")) {
+        EditorCalcIngredient ing;
+        ing.letter = (char) ('A' + free_letter);
+        tc_calc_insert_ingredient(crit, ing);
+        save_message_type = MSG_NONE;
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        char tooltip_buffer[256];
+        if (free_letter < 0) {
+            snprintf(tooltip_buffer, sizeof(tooltip_buffer), "Every letter from A to Z is already used.");
+        } else {
+            snprintf(tooltip_buffer, sizeof(tooltip_buffer), "Adds an empty ingredient as %c.", 'A' + free_letter);
+        }
+        ImGui::SetTooltip("%s", tooltip_buffer);
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(free_letter < 0);
+    if (ImGui::Button("Import from Player File")) import_requested = true;
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        char tooltip_buffer[256];
+        snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                 "Pick game stats from a world's player stats file and add them as ingredients.\n"
+                 "Stats that already are an ingredient are skipped.");
+        ImGui::SetTooltip("%s", tooltip_buffer);
+    }
+
+    int remove_idx = -1;
+    for (int i = 0; i < (int) crit.ingredients.size(); i++) {
+        EditorCalcIngredient &ing = crit.ingredients[i];
+        ImGui::PushID(i);
+        ImGui::AlignTextToFramePadding();
+        ImGui::Text("%c", ing.letter);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-ImGui::GetFrameHeight() - ImGui::GetStyle().ItemSpacing.x);
+        if (ImGui::InputText("##calc_ing_root", ing.root_name, sizeof(ing.root_name))) save_message_type = MSG_NONE;
+        if (ImGui::IsItemHovered()) {
+            char tooltip_buffer[320];
+            snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                     "The game stat used as %c in the formula, written like a stat root name.\n"
+                     "A stat the player doesn't have yet counts as 0.", ing.letter);
+            ImGui::SetTooltip("%s", tooltip_buffer);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("X", ImVec2(ImGui::GetFrameHeight(), 0))) remove_idx = i;
+        if (ImGui::IsItemHovered()) {
+            char tooltip_buffer[160];
+            snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                     "Remove ingredient %c.\nThe other letters stay as they are.", ing.letter);
+            ImGui::SetTooltip("%s", tooltip_buffer);
+        }
+        ImGui::PopID();
+    }
+    if (remove_idx >= 0) {
+        crit.ingredients.erase(crit.ingredients.begin() + remove_idx);
+        save_message_type = MSG_NONE;
+    }
+
+    char formula_buffer[256];
+    snprintf(formula_buffer, sizeof(formula_buffer), "%s", crit.formula.c_str());
+    if (ImGui::InputText("Formula", formula_buffer, sizeof(formula_buffer))) {
+        crit.formula = formula_buffer;
+        save_message_type = MSG_NONE;
+    }
+    if (ImGui::IsItemDeactivated()) {
+        for (char &c: crit.formula) c = (char) toupper((unsigned char) c);
+    }
+    if (ImGui::IsItemHovered()) {
+        char tooltip_buffer[512];
+        snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                 "Combine the ingredients with + - * / and brackets, e.g. (A - B + 9*(C - D)) / 9.\n"
+                 "Numbers can have decimals (0.5). Multiplying needs a *, so write 9*A, not 9A.\n"
+                 "A minus sign right after another operator needs brackets: A * (-1).\n"
+                 "Everything is calculated exactly and only the result is rounded.\n"
+                 "Dividing by 0 counts as 0.");
+        ImGui::SetTooltip("%s", tooltip_buffer);
+    }
+    char formula_error[128];
+    if (calc_formula_check(crit.formula.c_str(), used, formula_error, sizeof(formula_error))) {
+        ImGui::TextDisabled("Formula OK");
+    } else {
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", formula_error);
+    }
+    return import_requested;
+}
+
 void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto_font, Tracker *t) {
     (void) t;
 
@@ -6746,8 +7059,11 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
     static int last_clicked_stat_index = -1;
 
     // For multi-purpose stats import popup
-    enum StatImportMode { IMPORT_AS_TOP_LEVEL, IMPORT_AS_SUB_STAT };
+    enum StatImportMode { IMPORT_AS_TOP_LEVEL, IMPORT_AS_SUB_STAT, IMPORT_AS_CALC_INGREDIENT };
     static StatImportMode current_stat_import_mode = IMPORT_AS_TOP_LEVEL;
+    // The calculated stat that IMPORT_AS_CALC_INGREDIENT adds to, by index so a reload can't leave it dangling
+    static int calc_import_stat_index = -1;
+    static int calc_import_crit_index = -1;
 
     // Unlocks
     static bool show_import_unlocks_popup = false;
@@ -7072,6 +7388,33 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
 
     // --- Version-dependent labels ---
     MC_Version creator_selected_version = settings_get_version_from_string(creator_version_str);
+
+    auto open_calc_ingredient_import = [&](int stat_index, int crit_index) {
+        char start_path[MAX_PATH_LENGTH];
+        snprintf(start_path, sizeof(start_path), "%s/%s/stats/", t->saves_path, t->world_name);
+#ifdef __APPLE__
+        const char *json_filter[2] = {"*.json", "public.json"};
+        int filter_count = 2;
+#else
+        const char *json_filter[1] = {"*.json"};
+        int filter_count = 1;
+#endif
+        const char *selection = tinyfd_openFileDialog("Select Player Stats File", start_path, filter_count,
+                                                      json_filter, "JSON files", 0);
+        if (!selection) return;
+        import_error_message[0] = '\0';
+        if (parse_player_stats_for_import(selection, creator_selected_version, importable_stats,
+                                          import_error_message, sizeof(import_error_message))) {
+            current_stat_import_mode = IMPORT_AS_CALC_INGREDIENT;
+            calc_import_stat_index = stat_index;
+            calc_import_crit_index = crit_index;
+            show_import_stats_popup = true;
+            last_clicked_stat_index = -1;
+        } else {
+            save_message_type = MSG_ERROR;
+            strncpy(status_message, import_error_message, sizeof(status_message) - 1);
+        }
+    };
 
     // Advancement/Achievement
     const char *advancements_label_upper = (creator_selected_version <= MC_VERSION_1_11_2)
@@ -7927,6 +8270,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
             // sit on Row 1). Build the keyword list to match the scope currently being searched.
             bool ind_hidden = false, ind_row1 = false, ind_row23 = false, ind_recipe = false, ind_pos = false;
             bool ind_multi = false, ind_subh = false, ind_complex = false, ind_desc = false, ind_post = false;
+            bool ind_calc = false;
             switch (current_search_scope) {
                 case SCOPE_ADVANCEMENTS:
                     ind_hidden = ind_row1 = ind_row23 = ind_recipe = ind_pos = ind_desc = true;
@@ -7935,6 +8279,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                 case SCOPE_STATS:
                     ind_hidden = ind_row1 = ind_row23 = ind_pos = ind_desc = true;
                     ind_multi = ind_subh = ind_post = true;
+                    ind_calc = creator_selected_version > MC_VERSION_1_6_4;
                     break;
                 case SCOPE_UNLOCKS:
                 case SCOPE_CUSTOM:
@@ -7945,6 +8290,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                 case SCOPE_ADVANCEMENT_DETAILS:
                 case SCOPE_STAT_DETAILS:
                     ind_hidden = ind_row1 = ind_pos = true;
+                    ind_calc = current_search_scope == SCOPE_STAT_DETAILS && creator_selected_version > MC_VERSION_1_6_4;
                     break;
                 case SCOPE_MULTISTAGE_DETAILS:
                 case SCOPE_DECORATIONS:
@@ -7954,9 +8300,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                     break;
             }
             bool any_indicator = ind_hidden || ind_row1 || ind_row23 || ind_recipe || ind_pos
-                                 || ind_multi || ind_subh || ind_complex || ind_post;
+                                 || ind_multi || ind_subh || ind_complex || ind_post || ind_calc;
 
-            char tooltip_buffer[1024];
+            char tooltip_buffer[1536];
             int p = snprintf(tooltip_buffer, sizeof(tooltip_buffer),
                              ind_desc
                                  ? "Filter the list by name, ID, icon path, target value, or description."
@@ -7991,6 +8337,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                 if (ind_post)
                     p += snprintf(tooltip_buffer + p, sizeof(tooltip_buffer) - p,
                                   "\n  post          - post-run statistics");
+                if (ind_calc)
+                    p += snprintf(tooltip_buffer + p, sizeof(tooltip_buffer) - p,
+                                  "\n  calc          - calculated stats & sub-stats (value from a formula)");
                 if (ind_pos)
                     p += snprintf(tooltip_buffer + p, sizeof(tooltip_buffer) - p,
                                   "\n  pos / manual  - goals with custom manual-layout coordinates");
@@ -13569,6 +13918,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     // Complex sub-stats sit on Row 1 unless the category opts out of it;
                                     // a simple stat has no real sub-stat to filter.
                                     if (name_match ||
+                                        calc_keyword_matches_search(criterion, tc_search_buffer) ||
                                         str_contains_insensitive(criterion.root_name, tc_search_buffer) ||
                                         str_contains_insensitive(criterion.icon_path, tc_search_buffer) ||
                                         (criterion.goal != 0 && strstr(goal_str, tc_search_buffer) != nullptr) ||
@@ -14185,7 +14535,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                             stat.icon_pos.is_set || stat.text_pos.is_set || stat.progress_pos.is_set,
                             !stat.is_simple_stat,
                             !stat.is_simple_stat && stat.hide_substats_in_row1,
-                            false, !stat.description.empty(), stat.is_post_run);
+                            false, !stat.description.empty(), stat.is_post_run, stat_has_calculated(stat));
 
                         // Scroll to this item when clicked in visual layout
                         if (scroll_to_goal_root_name[0] != '\0' &&
@@ -14806,39 +15156,45 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
 
                             auto &simple_crit = stat_cat.criteria[0];
                             static char focused_simple_stat_root[192] = {};
-                            if (ImGui::InputText("Stat Root Name", simple_crit.root_name,
-                                                 sizeof(simple_crit.root_name))) {
-                                save_message_type = MSG_NONE;
+                            if (simple_crit.calculated && strcmp(simple_crit.root_name, stat_cat.root_name) != 0) {
+                                strncpy(simple_crit.root_name, stat_cat.root_name, sizeof(simple_crit.root_name) - 1);
+                                simple_crit.root_name[sizeof(simple_crit.root_name) - 1] = '\0';
                             }
-                            if (ImGui::IsItemActivated()) {
-                                strncpy(focused_simple_stat_root, simple_crit.root_name,
-                                        sizeof(focused_simple_stat_root));
-                                focused_simple_stat_root[sizeof(focused_simple_stat_root) - 1] = '\0';
-                            }
-                            if (ImGui::IsItemDeactivatedAfterEdit()) {
-                                propagate_goal_rename(current_template_data.decorations,
-                                                      current_template_data.counter_goals, focused_simple_stat_root,
-                                                      simple_crit.root_name, stat_cat.root_name,
-                                                      &current_template_data.stats,
-                                                      &current_template_data.custom_goals,
-                                                      &current_template_data.multi_stage_goals);
-                            }
-                            if (ImGui::IsItemHovered()) {
-                                char stat_root_name_tooltip_buffer[256];
-                                if (creator_selected_version <= MC_VERSION_1_6_4) {
-                                    // Legacy
-                                    snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
-                                             "The unique in-game ID for the stat to track, e.g., '16842813' (Furnace Crafted).");
-                                } else if (creator_selected_version <= MC_VERSION_1_12_2) {
-                                    // Mid-era (1.7.2 - 1.12.2)
-                                    snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
-                                             "The unique in-game ID for the stat to track, e.g., 'stat.sprintOneCm'.");
-                                } else {
-                                    // Modern (1.13+)
-                                    snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
-                                             "The unique in-game ID for the stat to track, e.g., 'minecraft:mined/minecraft:diamond_ore'.");
+                            if (!simple_crit.calculated) {
+                                if (ImGui::InputText("Stat Root Name", simple_crit.root_name,
+                                                     sizeof(simple_crit.root_name))) {
+                                    save_message_type = MSG_NONE;
                                 }
-                                ImGui::SetTooltip("%s", stat_root_name_tooltip_buffer);
+                                if (ImGui::IsItemActivated()) {
+                                    strncpy(focused_simple_stat_root, simple_crit.root_name,
+                                            sizeof(focused_simple_stat_root));
+                                    focused_simple_stat_root[sizeof(focused_simple_stat_root) - 1] = '\0';
+                                }
+                                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                                    propagate_goal_rename(current_template_data.decorations,
+                                                          current_template_data.counter_goals, focused_simple_stat_root,
+                                                          simple_crit.root_name, stat_cat.root_name,
+                                                          &current_template_data.stats,
+                                                          &current_template_data.custom_goals,
+                                                          &current_template_data.multi_stage_goals);
+                                }
+                                if (ImGui::IsItemHovered()) {
+                                    char stat_root_name_tooltip_buffer[256];
+                                    if (creator_selected_version <= MC_VERSION_1_6_4) {
+                                        // Legacy
+                                        snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
+                                                 "The unique in-game ID for the stat to track, e.g., '16842813' (Furnace Crafted).");
+                                    } else if (creator_selected_version <= MC_VERSION_1_12_2) {
+                                        // Mid-era (1.7.2 - 1.12.2)
+                                        snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
+                                                 "The unique in-game ID for the stat to track, e.g., 'stat.sprintOneCm'.");
+                                    } else {
+                                        // Modern (1.13+)
+                                        snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
+                                                 "The unique in-game ID for the stat to track, e.g., 'minecraft:mined/minecraft:diamond_ore'.");
+                                    }
+                                    ImGui::SetTooltip("%s", stat_root_name_tooltip_buffer);
+                                }
                             }
                             ImGui::BeginDisabled(stat_cat.is_post_run);
                             if (ImGui::InputInt("Target Value", &simple_crit.goal)) {
@@ -14875,6 +15231,14 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     ImGui::SetTooltip("%s", hide_progress_tooltip_buffer);
                                 }
                             }
+                            if (creator_selected_version > MC_VERSION_1_6_4) {
+                                ImGui::PushID("simple_calc");
+                                if (tc_render_calc_stat_section(simple_crit, stat_cat.root_name, save_message_type)) {
+                                    open_calc_ingredient_import(
+                                        (int) (&stat_cat - current_template_data.stats.data()), 0);
+                                }
+                                ImGui::PopID();
+                            }
                         } else {
                             ImGui::Text("Sub-Stats");
 
@@ -14900,6 +15264,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                        str_contains_insensitive(crit.root_name, tc_search_buffer) ||
                                        str_contains_insensitive(crit.icon_path, tc_search_buffer) ||
                                        (crit.goal != 0 && strstr(goal_str, tc_search_buffer) != nullptr) ||
+                                       calc_keyword_matches_search(crit, tc_search_buffer) ||
                                        subitem_indicator_matches_search(crit, tc_search_buffer,
                                                                         !stat_cat.hide_substats_in_row1);
                             };
@@ -15025,8 +15390,16 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                 EditorTrackableItem new_crit = {};
                                 int counter = 1;
                                 while (true) {
-                                    snprintf(new_crit.root_name, sizeof(new_crit.root_name), "new_criterion_%d",
-                                             counter);
+                                    // Version-aware root name hinting at the era's stat format, like "Add New Stat"
+                                    if (creator_selected_version <= MC_VERSION_1_6_4) {
+                                        snprintf(new_crit.root_name, sizeof(new_crit.root_name), "%d", counter - 1);
+                                    } else if (creator_selected_version <= MC_VERSION_1_12_2) {
+                                        snprintf(new_crit.root_name, sizeof(new_crit.root_name), "stat.new_stat_%d",
+                                                 counter);
+                                    } else {
+                                        snprintf(new_crit.root_name, sizeof(new_crit.root_name),
+                                                 "minecraft:custom/minecraft:new_stat_%d", counter);
+                                    }
                                     bool name_exists = false;
                                     for (const auto &crit: stat_cat.criteria) {
                                         if (strcmp(crit.root_name, new_crit.root_name) == 0) {
@@ -15037,7 +15410,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     if (!name_exists) break;
                                     counter++;
                                 }
-                                snprintf(new_crit.display_name, sizeof(new_crit.display_name), "New Criterion %d",
+                                snprintf(new_crit.display_name, sizeof(new_crit.display_name), "New Sub-Stat %d",
                                          counter);
                                 strncpy(new_crit.icon_path, "blocks/placeholder.png", sizeof(new_crit.icon_path) - 1);
                                 new_crit.icon_path[sizeof(new_crit.icon_path) - 1] = '\0';
@@ -15529,7 +15902,11 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                 }
                                 if (ImGui::IsItemHovered()) {
                                     char stat_root_name_tooltip_buffer[256];
-                                    if (creator_selected_version <= MC_VERSION_1_6_4) {
+                                    if (crit.calculated) {
+                                        snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
+                                                 "Only an ID for this calculated sub-stat (links, layout, lang),\n"
+                                                 "not a game stat. The game stats it reads are the ingredients.");
+                                    } else if (creator_selected_version <= MC_VERSION_1_6_4) {
                                         // Legacy
                                         snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
                                                  "The unique in-game ID for the stat to track,\n"
@@ -15617,6 +15994,11 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                                  "the tracker, the overlay and the compact overlay.");
                                         ImGui::SetTooltip("%s", hide_progress_tooltip_buffer);
                                     }
+                                }
+                                if (creator_selected_version > MC_VERSION_1_6_4 &&
+                                    tc_render_calc_stat_section(crit, nullptr, save_message_type)) {
+                                    open_calc_ingredient_import(
+                                        (int) (&stat_cat - current_template_data.stats.data()), (int) j);
                                 } {
                                     bool is_sub_selected = s_sub_selection.find((int) j) != s_sub_selection.end();
                                     if (ImGui::Checkbox("##sub_bulk_sel", &is_sub_selected)) {
@@ -26759,7 +27141,18 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                          ? "Select Stat from File"
                                          : (current_stat_import_mode == IMPORT_AS_SUB_STAT)
                                                ? "Import Sub-Stats from File"
-                                               : "Import Stats from File";
+                                               : (current_stat_import_mode == IMPORT_AS_CALC_INGREDIENT)
+                                                     ? "Import Ingredients from File"
+                                                     : "Import Stats from File";
+    EditorTrackableItem *calc_import_target = nullptr;
+    if (current_stat_import_mode == IMPORT_AS_CALC_INGREDIENT && calc_import_stat_index >= 0 &&
+        calc_import_stat_index < (int) current_template_data.stats.size()) {
+        auto &target_stat = current_template_data.stats[calc_import_stat_index];
+        if (calc_import_crit_index >= 0 && calc_import_crit_index < (int) target_stat.criteria.size() &&
+            target_stat.criteria[calc_import_crit_index].calculated) {
+            calc_import_target = &target_stat.criteria[calc_import_crit_index];
+        }
+    }
 
     if (show_import_stats_popup) {
         ImGui::OpenPopup(stats_import_title);
@@ -26818,6 +27211,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                 if (current_stat_import_mode == IMPORT_AS_SUB_STAT) {
                     if (selected_stat)
                         for (const auto &c: selected_stat->criteria) existing.insert(c.root_name);
+                } else if (current_stat_import_mode == IMPORT_AS_CALC_INGREDIENT) {
+                    if (calc_import_target)
+                        for (const auto &ing: calc_import_target->ingredients) existing.insert(ing.root_name);
                 } else {
                     for (const auto &s: current_template_data.stats)
                         if (s.is_simple_stat && !s.criteria.empty()) existing.insert(s.criteria[0].root_name);
@@ -26974,7 +27370,32 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                 size_t stat_scroll_count_before = (current_stat_import_mode == IMPORT_AS_SUB_STAT)
                                                       ? (selected_stat ? selected_stat->criteria.size() : 0)
                                                       : current_template_data.stats.size();
-                if (current_stat_import_mode == IMPORT_AS_SUB_STAT) {
+                if (current_stat_import_mode == IMPORT_AS_CALC_INGREDIENT) {
+                    // Stats that already are an ingredient are skipped, the rest take the free letters in order
+                    if (calc_import_target) {
+                        std::unordered_set<std::string> existing_names;
+                        uint32_t used = tc_calc_known_mask(*calc_import_target);
+                        for (const auto &ing: calc_import_target->ingredients) existing_names.insert(ing.root_name);
+                        for (const auto &new_stat: importable_stats) {
+                            if (!new_stat.is_selected || existing_names.count(new_stat.root_name)) continue;
+                            int letter = -1;
+                            for (int l = 0; l < CALC_MAX_INGREDIENTS && letter < 0; l++) {
+                                if (!(used & (1u << l))) letter = l;
+                            }
+                            if (letter < 0) {
+                                snprintf(import_error_message, sizeof(import_error_message),
+                                         "Error: Every letter from A to Z is already used.");
+                                break;
+                            }
+                            used |= 1u << letter;
+                            EditorCalcIngredient ing;
+                            ing.letter = (char) ('A' + letter);
+                            snprintf(ing.root_name, sizeof(ing.root_name), "%s", new_stat.root_name.c_str());
+                            tc_calc_insert_ingredient(*calc_import_target, ing);
+                            existing_names.insert(new_stat.root_name);
+                        }
+                    }
+                } else if (current_stat_import_mode == IMPORT_AS_SUB_STAT) {
                     // --- Logic to import as SUB-STATS (CRITERIA) ---
                     if (selected_stat != nullptr) {
                         std::unordered_set<std::string> existing_names;
@@ -27055,6 +27476,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
             if (!show_import_stats_popup) {
                 // If closed by any path
                 current_import_mode = BATCH_IMPORT;
+                if (current_stat_import_mode == IMPORT_AS_CALC_INGREDIENT) current_stat_import_mode = IMPORT_AS_TOP_LEVEL;
                 stage_to_edit = nullptr;
                 import_search_buffer[0] = '\0';
             }
@@ -27078,6 +27500,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
             show_import_stats_popup = false;
             ImGui::CloseCurrentPopup(); // Actually closing popup
             current_import_mode = BATCH_IMPORT; // Reset to batch import on cancel
+            if (current_stat_import_mode == IMPORT_AS_CALC_INGREDIENT) current_stat_import_mode = IMPORT_AS_TOP_LEVEL;
             stage_to_edit = nullptr;
             import_search_buffer[0] = '\0';
         }

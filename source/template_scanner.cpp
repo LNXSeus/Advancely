@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cctype>
 #include "settings_utils.h" // For version checking
 
 #ifdef _WIN32
@@ -471,6 +472,30 @@ static uint64_t hash_linked_goal_mode(uint64_t hash, cJSON *obj) {
     return hash;
 }
 
+// Calculated Stats: folded in only when "calculated" is set, so every other stat hashes as before.
+static uint64_t hash_calc_stat(uint64_t hash, cJSON *obj) {
+    if (!cJSON_IsTrue(cJSON_GetObjectItem(obj, "calculated"))) return hash;
+    hash = fnv1a_str(hash, "calculated");
+    if (cJSON_IsTrue(cJSON_GetObjectItem(obj, "allow_negative"))) hash = fnv1a_int(hash, 1);
+    cJSON *formula = cJSON_GetObjectItem(obj, "formula");
+    if (cJSON_IsString(formula)) {
+        for (const char *p = formula->valuestring; *p; p++) {
+            if (!isspace((unsigned char) *p)) {
+                char c = (char) toupper((unsigned char) *p);
+                hash = fnv1a_bytes(hash, &c, 1);
+            }
+        }
+    }
+    cJSON *ing = nullptr;
+    cJSON_ArrayForEach(ing, cJSON_GetObjectItem(obj, "ingredients")) {
+        cJSON *id = cJSON_GetObjectItem(ing, "id");
+        cJSON *rn = cJSON_GetObjectItem(ing, "root_name");
+        if (cJSON_IsString(id)) hash = fnv1a_str(hash, id->valuestring);
+        if (cJSON_IsString(rn)) hash = fnv1a_str(hash, rn->valuestring);
+    }
+    return hash;
+}
+
 uint64_t compute_template_goal_hash(const char *template_file_path) {
     if (!template_file_path) return 0;
 
@@ -544,6 +569,7 @@ uint64_t compute_template_goal_hash(const char *template_file_path) {
             if (rn && rn->valuestring) hash = fnv1a_str(hash, rn->valuestring);
             cJSON *target = cJSON_GetObjectItem(stat, "target");
             if (target && cJSON_IsNumber(target)) hash = fnv1a_int(hash, target->valueint);
+            hash = hash_calc_stat(hash, stat);
             // Multi-stat categories have criteria with sub-stat keys + targets
             cJSON *criteria = cJSON_GetObjectItem(stat, "criteria");
             if (criteria && cJSON_IsObject(criteria)) {
@@ -552,6 +578,7 @@ uint64_t compute_template_goal_hash(const char *template_file_path) {
                     hash = fnv1a_str(hash, crit->string); // sub-stat key
                     cJSON *ct = cJSON_GetObjectItem(crit, "target");
                     if (ct && cJSON_IsNumber(ct)) hash = fnv1a_int(hash, ct->valueint);
+                    hash = hash_calc_stat(hash, crit);
                     // Sub-stat criteria can also have linked_goals + mode
                     hash = hash_linked_goals(hash, cJSON_GetObjectItem(crit, "linked_goals"));
                     hash = hash_linked_goal_mode(hash, crit);

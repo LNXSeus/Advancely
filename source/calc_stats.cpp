@@ -37,12 +37,23 @@ namespace {
 
         void fail_char(const char *prefix) {
             char message[64];
-            snprintf(message, sizeof(message), "%s '%c'", prefix, *pos);
+            snprintf(message, sizeof(message), "%s \"%c\"", prefix, *pos);
             fail(message);
         }
 
         void skip_spaces() {
             while (*pos == ' ' || *pos == '\t') pos++;
+        }
+
+        // Two operators in a row ("A - + B") are a typo, never a sign: a sign is only allowed at the
+        // very start or right after "(".
+        bool operator_follows(char op) {
+            skip_spaces();
+            if (*pos != '+' && *pos != '-' && *pos != '*' && *pos != '/') return false;
+            char message[64];
+            snprintf(message, sizeof(message), "Missing value between \"%c\" and \"%c\"", op, *pos);
+            fail(message);
+            return true;
         }
 
         double number() {
@@ -81,7 +92,7 @@ namespace {
                 if (*pos == ')') {
                     pos++;
                 } else if (!failed) {
-                    fail("Missing )");
+                    fail("Missing \")\"");
                 }
                 depth--;
                 return value;
@@ -91,7 +102,7 @@ namespace {
                 const int letter = toupper((unsigned char) c) - 'A';
                 if (letter < 0 || letter >= CALC_MAX_INGREDIENTS || !(known_mask & (1u << letter))) {
                     char message[48];
-                    snprintf(message, sizeof(message), "Unknown letter %c", toupper((unsigned char) c));
+                    snprintf(message, sizeof(message), "Unknown letter \"%c\"", toupper((unsigned char) c));
                     fail(message);
                     return 0.0;
                 }
@@ -101,7 +112,7 @@ namespace {
             if (c == '\0') {
                 fail("Missing value at the end");
             } else if (c == ')') {
-                fail("Unexpected )");
+                fail("Unexpected \")\"");
             } else {
                 fail_char("Unexpected character");
             }
@@ -111,15 +122,11 @@ namespace {
         double unary() {
             skip_spaces();
             if (*pos == '-' || *pos == '+') {
-                const bool negate = (*pos == '-');
-                if (++depth > CALC_MAX_DEPTH) {
-                    fail("Too many signs in a row");
-                    return 0.0;
-                }
+                const char sign = *pos;
                 pos++;
-                double value = unary();
-                depth--;
-                return negate ? -value : value;
+                if (operator_follows(sign)) return 0.0;
+                double value = primary();
+                return (sign == '-') ? -value : value;
             }
             return primary();
         }
@@ -131,6 +138,7 @@ namespace {
                 const char op = *pos;
                 if (op != '*' && op != '/') break;
                 pos++;
+                if (operator_follows(op)) break;
                 double rhs = unary();
                 if (op == '*') {
                     value *= rhs;
@@ -148,6 +156,7 @@ namespace {
                 const char op = *pos;
                 if (op != '+' && op != '-') break;
                 pos++;
+                if (operator_follows(op)) break;
                 double rhs = term();
                 value = (op == '+') ? value + rhs : value - rhs;
             }
@@ -164,7 +173,7 @@ namespace {
             skip_spaces();
             if (!failed && *pos != '\0') {
                 if (*pos == ')') {
-                    fail("Unexpected )");
+                    fail("Unexpected \")\"");
                 } else if (isalnum((unsigned char) *pos) || *pos == '(' || *pos == '.') {
                     fail_char("Missing operator before");
                 } else {
@@ -195,11 +204,12 @@ bool calc_formula_check(const char *formula, uint32_t known_mask, char *err, siz
 double calc_formula_evaluate(const char *formula, const double *values, uint32_t known_mask) {
     bool ok = false;
     double value = calc_formula_run(formula, values, known_mask, &ok, nullptr, 0);
-    return (ok && std::isfinite(value)) ? value : 0.0;
+    return (ok && !std::isnan(value)) ? value : 0.0;
 }
 
+// Saturates instead of wrapping: a result past the int range (even infinity) stays at the limit.
 int calc_result_to_progress(double value, bool allow_negative) {
-    if (!std::isfinite(value)) return 0;
+    if (std::isnan(value)) return 0;
     if (!allow_negative && value < 0.0) return 0;
     double rounded = std::round(value);
     if (rounded > (double) INT_MAX) return INT_MAX;

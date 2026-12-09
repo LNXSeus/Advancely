@@ -540,6 +540,12 @@ static bool indicator_matches_search(const char *search, bool is_hidden, int eff
     return false;
 }
 
+// The "calc" tag: matches a Calculated Stat (one whose value comes from a formula).
+static bool calc_keyword_matches(const TrackableItem *item, const char *search) {
+    return item && item->calc && search &&
+           (strcasecmp(search, "calc") == 0 || strcasecmp(search, "calculated") == 0);
+}
+
 // Effective overlay row of a top-level category: advancements/achievements/recipes default to
 // Row 2 (forced to Row 3 via in_3rd_row); stats default to Row 3 (forced to Row 2 via in_2nd_row).
 static int category_effective_row(const TrackableCategory *cat, bool is_stat_section) {
@@ -610,6 +616,7 @@ static bool item_matches_search(const TrackableItem *item, const char *search, i
            || str_contains_insensitive(item->group, search)
            || (description_tag && tracker_description_matches_search(description_tag, item->root_name, nullptr,
                                                                       search))
+           || calc_keyword_matches(item, search)
            || indicator_matches_search(search, item->is_hidden, effective_row, false,
                                        item->icon_pos.is_set || item->text_pos.is_set ||
                                        item->progress_pos.is_set);
@@ -628,7 +635,9 @@ static bool category_matches_search(const TrackableCategory *cat, const char *se
                                        is_multi_stat,
                                        is_multi_stat && cat->hide_substats_in_row1,
                                        category_is_complex(cat, is_stat_section, version),
-                                       cat->is_post_run);
+                                       cat->is_post_run)
+           || (is_stat_section && cat->is_single_stat_category && cat->criteria_count > 0 &&
+               calc_keyword_matches(cat->criteria[0], search));
 }
 
 // Text-only counter match (no indicator keywords). Used for link expansion so that an indicator
@@ -6232,6 +6241,7 @@ static void coop_merge_stats_modern(TemplateData *td, const cJSON *player_stats_
 
         for (int j = 0; j < stat_cat->criteria_count; j++) {
             TrackableItem *sub_stat = stat_cat->criteria[j];
+            if (sub_stat->calc) continue;
 
             if (sub_stat->stat_category_key[0] != '\0') {
                 cJSON *category_obj = cJSON_GetObjectItem(stats_obj, sub_stat->stat_category_key);
@@ -6284,6 +6294,7 @@ static void coop_merge_stats_mid(TemplateData *td, const cJSON *player_stats_jso
 
         for (int j = 0; j < stat_cat->criteria_count; j++) {
             TrackableItem *sub_stat = stat_cat->criteria[j];
+            if (sub_stat->calc) continue;
 
             cJSON *stat_entry = cJSON_GetObjectItem(player_stats_json, sub_stat->root_name);
             if (cJSON_IsNumber(stat_entry)) {
@@ -15165,6 +15176,8 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
         ImGui::BulletText("multi         - multi-stat categories (with sub-stats)");
         ImGui::BulletText("nor1          - multi-stats with sub-stats hidden from Row 1");
         ImGui::BulletText("post          - post-run statistics");
+        if (version >= MC_VERSION_1_7_2)
+            ImGui::BulletText("calc          - calculated stats & sub-stats (value from a formula)");
         ImGui::BulletText("pos / manual  - goals with custom manual-layout coordinates");
         ImGui::BulletText("desc          - goals with a description (hover them to read it)");
         ImGui::TextUnformatted("Row keywords match the overlay row a goal actually lands on, and show the\n"
@@ -16418,7 +16431,7 @@ static bool hermes_apply_stat_event(Tracker *t, const AppSettings *settings, con
 
         for (int j = 0; j < stat_cat->criteria_count; j++) {
             TrackableItem *sub = stat_cat->criteria[j];
-            if (!sub) continue;
+            if (!sub || sub->calc) continue;
 
             bool matches = false;
             if (is_modern) {
@@ -16605,7 +16618,7 @@ static bool hermes_apply_stat_event_cumulative(Tracker *t, const cJSON *data,
 
             for (int j = 0; j < stat_cat->criteria_count; j++) {
                 TrackableItem *sub = stat_cat->criteria[j];
-                if (!sub) continue;
+                if (!sub || sub->calc) continue;
 
                 bool matches = false;
                 if (is_modern) {
