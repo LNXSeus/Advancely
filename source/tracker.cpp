@@ -1927,6 +1927,139 @@ static int calc_stat_read_modern(CalcStat *calc, const cJSON *stats_obj) {
     return calc_stat_progress(calc);
 }
 
+// Co-op: one player's raw ingredient values, keyed by ingredient root name. Raw game stats only
+// count up inside a world, so a stored value is never lowered.
+struct CalcPlayerValues {
+    std::string uuid;
+    std::unordered_map<std::string, double> raw;
+};
+
+// Keyed by lowercase UUID.
+using CalcPlayerStore = std::unordered_map<std::string, CalcPlayerValues>;
+
+static CalcPlayerValues *calc_player_values(Tracker *t, const char *uuid) {
+    auto *store = static_cast<CalcPlayerStore *>(t->calc_player_store);
+    if (!store || !uuid || uuid[0] == '\0') return nullptr;
+    std::string key(uuid);
+    for (char &c: key) c = (char) tolower((unsigned char) c);
+    CalcPlayerValues &values = (*store)[key];
+    if (values.uuid.empty()) values.uuid = uuid;
+    return &values;
+}
+
+static int calc_stat_progress_for_player(const CalcStat *calc, const CalcPlayerValues *player) {
+    double values[CALC_MAX_INGREDIENTS] = {};
+    if (player) {
+        for (int i = 0; i < calc->ingredient_count; i++) {
+            auto it = player->raw.find(calc->ingredients[i].root_name);
+            if (it != player->raw.end()) values[calc->ingredients[i].letter] = it->second;
+        }
+    }
+    return calc_result_to_progress(calc_formula_evaluate(calc->formula, values, calc->known_mask),
+                                   calc->allow_negative);
+}
+
+// The lobby's merged value. HIGHEST: the highest player's result. CUMULATIVE: the formula over every
+// player's ingredients added up, so one player's pickups and another's placements cancel out and
+// rounding happens once.
+static int calc_stat_progress_merged(Tracker *t, const CalcStat *calc, CoopStatMerge merge_mode,
+                                     const char **out_contributor) {
+    if (out_contributor) *out_contributor = nullptr;
+    auto *store = static_cast<CalcPlayerStore *>(t->calc_player_store);
+    if (!store) return 0;
+
+    if (merge_mode == COOP_STAT_CUMULATIVE) {
+        double values[CALC_MAX_INGREDIENTS] = {};
+        for (const auto &entry: *store) {
+            for (int i = 0; i < calc->ingredient_count; i++) {
+                auto it = entry.second.raw.find(calc->ingredients[i].root_name);
+                if (it != entry.second.raw.end()) values[calc->ingredients[i].letter] += it->second;
+            }
+        }
+        return calc_result_to_progress(calc_formula_evaluate(calc->formula, values, calc->known_mask),
+                                       calc->allow_negative);
+    }
+
+    int merged = 0;
+    bool any = false;
+    for (const auto &entry: *store) {
+        int value = calc_stat_progress_for_player(calc, &entry.second);
+        if (!any || value > merged) {
+            merged = value;
+            if (out_contributor) *out_contributor = entry.second.uuid.c_str();
+        }
+        any = true;
+    }
+    return merged;
+}
+
+// Co-op: stores one player's ingredient values from their stats file (1.7.2+).
+static void coop_store_calc_values(Tracker *t, const char *uuid, const cJSON *player_stats_json,
+                                   MC_Version version) {
+    if (!player_stats_json || version <= MC_VERSION_1_6_4) return;
+    CalcPlayerValues *player = calc_player_values(t, uuid);
+    if (!player) return;
+    const bool modern = (version >= MC_VERSION_1_13);
+    const cJSON *stats_obj = modern ? cJSON_GetObjectItem(player_stats_json, "stats") : nullptr;
+    if (modern && !stats_obj) return;
+
+    for (int i = 0; i < t->template_data->stat_count; i++) {
+        TrackableCategory *stat_cat = t->template_data->stats[i];
+        if (!stat_cat) continue;
+        for (int j = 0; j < stat_cat->criteria_count; j++) {
+            const CalcStat *calc = stat_cat->criteria[j] ? stat_cat->criteria[j]->calc : nullptr;
+            if (!calc) continue;
+            for (int k = 0; k < calc->ingredient_count; k++) {
+                const CalcIngredient *ing = &calc->ingredients[k];
+                const cJSON *entry = nullptr;
+                if (modern) {
+                    if (ing->stat_category_key[0] == '\0') continue;
+                    const cJSON *category_obj = cJSON_GetObjectItem(stats_obj, ing->stat_category_key);
+                    entry = category_obj ? cJSON_GetObjectItem(category_obj, ing->stat_item_key) : nullptr;
+                } else {
+                    entry = cJSON_GetObjectItem(player_stats_json, ing->root_name);
+                }
+                if (!cJSON_IsNumber(entry)) continue;
+                double &slot = player->raw[ing->root_name];
+                if (entry->valuedouble > slot) slot = entry->valuedouble;
+            }
+        }
+    }
+}
+
+// Co-op disk merge: folds one player into the template's Calculated Stats, like coop_merge_stats_*
+// does for plain stats. CUMULATIVE adds the player's ingredients onto the running totals kept in the
+// stat's own ingredient values (zeroed by coop_reset_template_progress) and recomputes; HIGHEST keeps
+// the higher result.
+static void coop_merge_calc_stats(Tracker *t, const char *uuid, CoopStatMerge merge_mode) {
+    CalcPlayerValues *player = calc_player_values(t, uuid);
+    for (int i = 0; i < t->template_data->stat_count; i++) {
+        TrackableCategory *stat_cat = t->template_data->stats[i];
+        if (!stat_cat) continue;
+        for (int j = 0; j < stat_cat->criteria_count; j++) {
+            TrackableItem *sub_stat = stat_cat->criteria[j];
+            if (!sub_stat || !sub_stat->calc) continue;
+            CalcStat *calc = sub_stat->calc;
+            if (merge_mode == COOP_STAT_CUMULATIVE) {
+                for (int k = 0; player && k < calc->ingredient_count; k++) {
+                    auto it = player->raw.find(calc->ingredients[k].root_name);
+                    if (it != player->raw.end()) calc->ingredients[k].value += it->second;
+                }
+                sub_stat->progress = calc_stat_progress(calc);
+                continue;
+            }
+            int value = calc_stat_progress_for_player(calc, player);
+            if (sub_stat->highest_contributor_uuid[0] == '\0' || value > sub_stat->progress) {
+                sub_stat->progress = value;
+                if (uuid && uuid[0] != '\0') {
+                    strncpy(sub_stat->highest_contributor_uuid, uuid, sizeof(sub_stat->highest_contributor_uuid) - 1);
+                    sub_stat->highest_contributor_uuid[sizeof(sub_stat->highest_contributor_uuid) - 1] = '\0';
+                }
+            }
+        }
+    }
+}
+
 /**
  * @brief (Era 2: 1.7.2-1.11.2) Parses unified JSON with achievements and stats.
  */
@@ -5605,6 +5738,7 @@ bool tracker_new(Tracker **tracker, AppSettings *settings) {
     t->hermes_world_name[0] = '\0';
     t->hermes_wants_ipc_flush = false;
     t->hermes_coop_stat_cache = new std::unordered_map<std::string, int>();
+    t->calc_player_store = new CalcPlayerStore();
     t->hermes_adv_file_mtime_ms = 0;
     t->hermes_adv_mtime_by_uuid = new std::unordered_map<std::string, uint64_t>();
 
@@ -5838,6 +5972,9 @@ static void coop_reset_template_progress(Tracker *t, TemplateData *td) {
             stat_cat->criteria[j]->done = false;
             stat_cat->criteria[j]->highest_contributor_uuid[0] = '\0';
             stat_cat->criteria[j]->manual_completer_uuid[0] = '\0';
+            if (CalcStat *calc = stat_cat->criteria[j]->calc) {
+                for (int k = 0; k < calc->ingredient_count; k++) calc->ingredients[k].value = 0.0;
+            }
         }
     }
 
@@ -6992,6 +7129,10 @@ static void coop_merge_one_player_from_disk(Tracker *t, const AppSettings *setti
         coop_merge_advancements_modern(t->template_data, player_adv_json, uuid);
         coop_merge_stats_modern(t->template_data, player_stats_json, settings->coop_stat_merge, version, uuid);
     }
+    if (version >= MC_VERSION_1_7_2) {
+        coop_store_calc_values(t, uuid, player_stats_json, version);
+        coop_merge_calc_stats(t, uuid, settings->coop_stat_merge);
+    }
 
     // CRAFTMINE ONLY: combined view AND-merges into the group result; an
     // individual-player view applies this player's unlocks as-is.
@@ -7389,6 +7530,8 @@ void tracker_update_coop_merged(Tracker *t, const AppSettings *settings) {
                              ? static_cast<std::unordered_map<std::string, int> *>(t->hermes_coop_stat_cache)
                              : nullptr;
     if (hermes_cache) hermes_cache->clear();
+    // Same for the Calculated Stat ingredient values: re-stored from each merged player's file below.
+    if (auto *calc_store = static_cast<CalcPlayerStore *>(t->calc_player_store)) calc_store->clear();
 
     // Reset the per-player advancement-file mtimes — repopulated per player below so the
     // Hermes replay knows how recently each player's game files were written (disk authority).
@@ -7543,6 +7686,10 @@ void tracker_update_coop_single_player(Tracker *t, const AppSettings *settings, 
     } else if (version >= MC_VERSION_1_13) {
         coop_merge_advancements_modern(t->template_data, player_adv_json, player->uuid);
         coop_merge_stats_modern(t->template_data, player_stats_json, settings->coop_stat_merge, version, player->uuid);
+    }
+    if (version >= MC_VERSION_1_7_2) {
+        coop_store_calc_values(t, player->uuid, player_stats_json, version);
+        coop_merge_calc_stats(t, player->uuid, settings->coop_stat_merge);
     }
 
     // CRAFTMINE ONLY: single-player view mirrors that player's unlocks as-is.
@@ -16569,6 +16716,109 @@ static bool hermes_apply_stat_event_cumulative(Tracker *t, const cJSON *data,
 }
 
 
+// Which progress a live Hermes stat event recomputes for a Calculated Stat.
+enum CalcEventView {
+    CALC_VIEW_SOLO, // Singleplayer: the stat's own ingredient values
+    CALC_VIEW_PLAYER, // Co-op: one player's snapshot, that player's values only
+    CALC_VIEW_MERGED_HIGHEST, // Co-op merged view: the highest player's result
+    CALC_VIEW_MERGED_SUM // Co-op merged view: every player's result added up
+};
+
+/**
+ * Applies a Hermes "stat" event to every Calculated Stat that has the stat as an ingredient.
+ * The ingredient keeps the higher of its stored and reported value; the result is recomputed and
+ * may go down (e.g. blocks placed). Returns true if a Calculated Stat's progress changed.
+ */
+static bool hermes_apply_calc_stat_event(Tracker *t, const cJSON *data, const char *player_uuid,
+                                         CalcEventView view) {
+    cJSON *stat_key_json = cJSON_GetObjectItem(data, "stat");
+    cJSON *value_json = cJSON_GetObjectItem(data, "value");
+    if (!cJSON_IsString(stat_key_json) || !cJSON_IsNumber(value_json)) return false;
+
+    const char *hermes_key = stat_key_json->valuestring;
+    const double new_value = value_json->valuedouble;
+    char h_cat[192], h_item[192];
+    bool is_modern = hermes_parse_stat_key(hermes_key, h_cat, h_item, sizeof(h_cat));
+
+    CalcPlayerValues *player = (view == CALC_VIEW_SOLO) ? nullptr : calc_player_values(t, player_uuid);
+    if (view != CALC_VIEW_SOLO && !player) return false;
+
+    bool changed = false;
+    for (int i = 0; i < t->template_data->stat_count; i++) {
+        TrackableCategory *stat_cat = t->template_data->stats[i];
+        if (!stat_cat) continue;
+        bool cat_changed = false;
+
+        for (int j = 0; j < stat_cat->criteria_count; j++) {
+            TrackableItem *sub = stat_cat->criteria[j];
+            if (!sub || !sub->calc) continue;
+            CalcStat *calc = sub->calc;
+
+            bool matched = false;
+            for (int k = 0; k < calc->ingredient_count; k++) {
+                CalcIngredient *ing = &calc->ingredients[k];
+                bool matches = is_modern
+                                   ? (ing->stat_category_key[0] != '\0' &&
+                                      strcmp(ing->stat_category_key, h_cat) == 0 &&
+                                      strcmp(ing->stat_item_key, h_item) == 0)
+                                   : (strcmp(ing->root_name, hermes_key) == 0);
+                if (!matches) continue;
+                matched = true;
+                if (view == CALC_VIEW_SOLO) {
+                    if (new_value > ing->value) ing->value = new_value;
+                } else {
+                    double &slot = player->raw[ing->root_name];
+                    if (new_value > slot) slot = new_value;
+                }
+            }
+            if (!matched) continue;
+
+            const char *contributor = nullptr;
+            int progress;
+            switch (view) {
+                case CALC_VIEW_SOLO:
+                    progress = calc_stat_progress(calc);
+                    break;
+                case CALC_VIEW_PLAYER:
+                    progress = calc_stat_progress_for_player(calc, player);
+                    break;
+                case CALC_VIEW_MERGED_HIGHEST:
+                    progress = calc_stat_progress_merged(t, calc, COOP_STAT_HIGHEST, &contributor);
+                    break;
+                default:
+                    progress = calc_stat_progress_merged(t, calc, COOP_STAT_CUMULATIVE, nullptr);
+                    break;
+            }
+            if (contributor) {
+                strncpy(sub->highest_contributor_uuid, contributor, sizeof(sub->highest_contributor_uuid) - 1);
+                sub->highest_contributor_uuid[sizeof(sub->highest_contributor_uuid) - 1] = '\0';
+            }
+            if (progress == sub->progress) continue;
+            sub->progress = progress;
+
+            if (!sub->is_manually_completed) {
+                if (sub->goal > 0) sub->done = (sub->progress >= sub->goal);
+                else if (sub->goal == -1) sub->done = false;
+            }
+            cat_changed = true;
+            changed = true;
+        }
+
+        if (cat_changed) {
+            int completed = 0;
+            for (int j = 0; j < stat_cat->criteria_count; j++) {
+                if (stat_cat->criteria[j] && stat_cat->criteria[j]->done) completed++;
+            }
+            stat_cat->completed_criteria_count = completed;
+            if (!stat_cat->is_manually_completed) {
+                stat_cat->done = (stat_cat->criteria_count > 0 && completed >= stat_cat->criteria_count);
+            }
+        }
+    }
+    return changed;
+}
+
+
 /**
  * Applies a single Hermes "advancement" event to in-memory template data.
  *
@@ -16831,6 +17081,7 @@ static bool hermes_apply_event_to_coop_snapshots(
                 // This is that player's own snapshot loaded into the template, so the event is
                 // attributed to them - not to whoever is running Advancely.
                 changed = hermes_apply_stat_event(t, settings, data, false, source_uuid);
+                if (hermes_apply_calc_stat_event(t, data, source_uuid, CALC_VIEW_PLAYER)) changed = true;
             } else {
                 changed = hermes_apply_advancement_event(t, settings, data, source_uuid);
             }
@@ -16860,10 +17111,12 @@ static bool hermes_apply_event_to_coop_snapshots(
             if (is_stat) {
                 if (settings->coop_stat_merge == COOP_STAT_CUMULATIVE) {
                     changed = hermes_apply_stat_event_cumulative(t, data, ev_uuid, false);
+                    if (hermes_apply_calc_stat_event(t, data, ev_uuid, CALC_VIEW_MERGED_SUM)) changed = true;
                 } else {
                     bool c1 = hermes_apply_stat_event(t, settings, data, true, ev_uuid);
                     bool c2 = hermes_apply_stat_event_cumulative(t, data, ev_uuid, true);
-                    changed = c1 || c2;
+                    bool c3 = hermes_apply_calc_stat_event(t, data, ev_uuid, CALC_VIEW_MERGED_HIGHEST);
+                    changed = c1 || c2 || c3;
                 }
             } else {
                 cJSON *id_j = cJSON_GetObjectItem(data, "id");
@@ -17195,12 +17448,16 @@ static bool hermes_process_decrypted_line(
         if (is_coop_host && settings->coop_stat_merge == COOP_STAT_CUMULATIVE) {
             if (hermes_apply_stat_event_cumulative(t, data, event_player_uuid))
                 any_changed = true;
+            if (hermes_apply_calc_stat_event(t, data, event_player_uuid, CALC_VIEW_MERGED_SUM)) any_changed = true;
         } else if (is_coop_host) {
             if (hermes_apply_stat_event(t, settings, data, true, event_player_uuid)) any_changed = true;
             if (hermes_apply_stat_event_cumulative(t, data, event_player_uuid, true))
                 any_changed = true;
+            if (hermes_apply_calc_stat_event(t, data, event_player_uuid, CALC_VIEW_MERGED_HIGHEST))
+                any_changed = true;
         } else {
             if (hermes_apply_stat_event(t, settings, data)) any_changed = true;
+            if (hermes_apply_calc_stat_event(t, data, nullptr, CALC_VIEW_SOLO)) any_changed = true;
         }
     } else if (strcmp(type, "advancement") == 0) {
         if (!suppress_adv && hermes_apply_advancement_event(t, settings, data, event_player_uuid,
@@ -18074,6 +18331,8 @@ void tracker_free(Tracker **tracker, AppSettings *settings) {
             delete static_cast<std::unordered_map<std::string, int> *>(t->hermes_coop_stat_cache);
             t->hermes_coop_stat_cache = nullptr;
         }
+        delete static_cast<CalcPlayerStore *>(t->calc_player_store);
+        t->calc_player_store = nullptr;
 
         // Free Hermes per-player advancement-file mtime cache
         if (t->hermes_adv_mtime_by_uuid) {

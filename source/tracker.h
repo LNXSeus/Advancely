@@ -280,6 +280,7 @@ struct Tracker {
     bool hermes_wants_ipc_flush; // set when in-memory state changed; cleared by main loop after IPC write
     void *hermes_coop_stat_cache; // Per-player stat values for CUMULATIVE merge delta tracking
     // (std::unordered_map<std::string, int>*, managed in tracker.cpp)
+    void *calc_player_store; // Co-op: each player's raw Calculated Stat ingredient values (CalcPlayerStore*)
 
     // Hermes replay disk-authority: last-modified time (unix ms) of the advancement/achievement
     // source file read during the most recent rebuild. The replay only re-applies an advancement
