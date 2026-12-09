@@ -1895,6 +1895,38 @@ static void tracker_update_stats_legacy(Tracker *t, const cJSON *player_stats_js
     cJSON_Delete(settings_json);
 }
 
+static int calc_stat_progress(const CalcStat *calc) {
+    double values[CALC_MAX_INGREDIENTS] = {};
+    for (int i = 0; i < calc->ingredient_count; i++) {
+        values[calc->ingredients[i].letter] = calc->ingredients[i].value;
+    }
+    return calc_result_to_progress(calc_formula_evaluate(calc->formula, values, calc->known_mask),
+                                   calc->allow_negative);
+}
+
+// 1.7.2 - 1.12.2: flat stat keys like "stat.mineBlock.minecraft.tnt".
+static int calc_stat_read_mid(CalcStat *calc, const cJSON *player_stats_json) {
+    for (int i = 0; i < calc->ingredient_count; i++) {
+        CalcIngredient *ing = &calc->ingredients[i];
+        cJSON *entry = cJSON_GetObjectItem(player_stats_json, ing->root_name);
+        ing->value = cJSON_IsNumber(entry) ? entry->valuedouble : 0.0;
+    }
+    return calc_stat_progress(calc);
+}
+
+// 1.13+: "stats" -> category -> item.
+static int calc_stat_read_modern(CalcStat *calc, const cJSON *stats_obj) {
+    for (int i = 0; i < calc->ingredient_count; i++) {
+        CalcIngredient *ing = &calc->ingredients[i];
+        ing->value = 0.0;
+        if (ing->stat_category_key[0] == '\0') continue;
+        cJSON *category_obj = cJSON_GetObjectItem(stats_obj, ing->stat_category_key);
+        cJSON *entry = category_obj ? cJSON_GetObjectItem(category_obj, ing->stat_item_key) : nullptr;
+        if (cJSON_IsNumber(entry)) ing->value = entry->valuedouble;
+    }
+    return calc_stat_progress(calc);
+}
+
 /**
  * @brief (Era 2: 1.7.2-1.11.2) Parses unified JSON with achievements and stats.
  */
@@ -1983,8 +2015,12 @@ static void tracker_update_achievements_and_stats_mid(Tracker *t, const cJSON *p
         for (int j = 0; j < stat_cat->criteria_count; j++) {
             TrackableItem *sub_stat = stat_cat->criteria[j];
 
-            cJSON *stat_entry = cJSON_GetObjectItem(player_stats_json, sub_stat->root_name);
-            sub_stat->progress = cJSON_IsNumber(stat_entry) ? stat_entry->valueint : 0;
+            if (sub_stat->calc) {
+                sub_stat->progress = calc_stat_read_mid(sub_stat->calc, player_stats_json);
+            } else {
+                cJSON *stat_entry = cJSON_GetObjectItem(player_stats_json, sub_stat->root_name);
+                sub_stat->progress = cJSON_IsNumber(stat_entry) ? stat_entry->valueint : 0;
+            }
 
             // Determine natural completion
             bool naturally_done = (sub_stat->goal > 0 && sub_stat->progress >= sub_stat->goal);
@@ -2059,8 +2095,12 @@ static void tracker_update_stats_mid(Tracker *t, const cJSON *player_stats_json,
         for (int j = 0; j < stat_cat->criteria_count; j++) {
             TrackableItem *sub_stat = stat_cat->criteria[j];
 
-            cJSON *stat_entry = cJSON_GetObjectItem(player_stats_json, sub_stat->root_name);
-            sub_stat->progress = cJSON_IsNumber(stat_entry) ? stat_entry->valueint : 0;
+            if (sub_stat->calc) {
+                sub_stat->progress = calc_stat_read_mid(sub_stat->calc, player_stats_json);
+            } else {
+                cJSON *stat_entry = cJSON_GetObjectItem(player_stats_json, sub_stat->root_name);
+                sub_stat->progress = cJSON_IsNumber(stat_entry) ? stat_entry->valueint : 0;
+            }
 
             // Determine natural completion
             bool naturally_done = (sub_stat->goal > 0 && sub_stat->progress >= sub_stat->goal);
@@ -2211,7 +2251,9 @@ static void tracker_update_stats_modern(Tracker *t, const cJSON *player_stats_js
             root_name_copy[sizeof(root_name_copy) - 1] = '\0';
 
             // Use pre-parsed keys for lookup
-            if (sub_stat->stat_category_key[0] != '\0') {
+            if (sub_stat->calc) {
+                sub_stat->progress = calc_stat_read_modern(sub_stat->calc, stats_obj);
+            } else if (sub_stat->stat_category_key[0] != '\0') {
                 cJSON *category_obj = cJSON_GetObjectItem(stats_obj, sub_stat->stat_category_key);
                 if (category_obj) {
                     cJSON *stat_value = cJSON_GetObjectItem(category_obj, sub_stat->stat_item_key);
@@ -2361,6 +2403,64 @@ static void parse_runtime_linked_goals(cJSON *json_obj, int *out_count, CounterL
     if (cJSON_IsString(mode_json) && strcmp(mode_json->valuestring, "or") == 0) {
         *out_mode = LINKED_GOAL_OR;
     }
+}
+
+/**
+ * @brief Reads a Calculated Stat ("calculated": true) from a stat or sub-stat template object.
+ * Ingredients take their letter from "id"; one without a usable letter gets its position's letter.
+ * @return The allocated CalcStat, or nullptr when the stat isn't calculated.
+ */
+static CalcStat *parse_calc_stat(cJSON *json_obj, const char *owner_root) {
+    if (!cJSON_IsTrue(cJSON_GetObjectItem(json_obj, "calculated"))) return nullptr;
+    CalcStat *calc = (CalcStat *) calloc(1, sizeof(CalcStat));
+    if (!calc) return nullptr;
+
+    calc->allow_negative = cJSON_IsTrue(cJSON_GetObjectItem(json_obj, "allow_negative"));
+    cJSON *formula = cJSON_GetObjectItem(json_obj, "formula");
+    if (cJSON_IsString(formula)) {
+        strncpy(calc->formula, formula->valuestring, sizeof(calc->formula) - 1);
+        calc->formula[sizeof(calc->formula) - 1] = '\0';
+    }
+
+    int position = 0;
+    cJSON *ing_json;
+    cJSON_ArrayForEach(ing_json, cJSON_GetObjectItem(json_obj, "ingredients")) {
+        int letter = position++;
+        cJSON *id = cJSON_GetObjectItem(ing_json, "id");
+        if (cJSON_IsString(id) && id->valuestring[0] != '\0') {
+            char c = id->valuestring[0];
+            if (c >= 'a' && c <= 'z') c = (char) (c - 'a' + 'A');
+            if (c >= 'A' && c <= 'Z') letter = c - 'A';
+        }
+        cJSON *root = cJSON_GetObjectItem(ing_json, "root_name");
+        if (letter >= CALC_MAX_INGREDIENTS || !cJSON_IsString(root) || root->valuestring[0] == '\0') continue;
+        if (calc->known_mask & (1u << letter)) {
+            log_message(LOG_ERROR, "[TRACKER] Calculated stat '%s': ingredient %c is defined twice, ignoring '%s'.\n",
+                        owner_root, 'A' + letter, root->valuestring);
+            continue;
+        }
+
+        CalcIngredient *ing = &calc->ingredients[calc->ingredient_count++];
+        ing->letter = letter;
+        strncpy(ing->root_name, root->valuestring, sizeof(ing->root_name) - 1);
+        ing->root_name[sizeof(ing->root_name) - 1] = '\0';
+        const char *slash = strchr(ing->root_name, '/');
+        if (slash && (size_t) (slash - ing->root_name) < sizeof(ing->stat_category_key)) {
+            size_t len = (size_t) (slash - ing->root_name);
+            memcpy(ing->stat_category_key, ing->root_name, len);
+            ing->stat_category_key[len] = '\0';
+            strncpy(ing->stat_item_key, slash + 1, sizeof(ing->stat_item_key) - 1);
+            ing->stat_item_key[sizeof(ing->stat_item_key) - 1] = '\0';
+        }
+        calc->known_mask |= (1u << letter);
+    }
+
+    char err[128];
+    if (!calc_formula_check(calc->formula, calc->known_mask, err, sizeof(err))) {
+        log_message(LOG_ERROR, "[TRACKER] Calculated stat '%s' has an invalid formula \"%s\": %s. It shows 0.\n",
+                    owner_root, calc->formula, err);
+    }
+    return calc;
 }
 
 // HELPER FUNCTION FOR PARSING
@@ -2593,6 +2693,7 @@ static void tracker_parse_categories(Tracker *t, cJSON *category_json, cJSON *la
                         if (is_stat_category) {
                             parse_runtime_linked_goals(crit_item, &new_crit->linked_goal_count,
                                                        &new_crit->linked_goals, &new_crit->linked_goal_mode);
+                            new_crit->calc = parse_calc_stat(crit_item, new_crit->root_name);
                         }
 
                         new_cat->criteria[k++] = new_crit;
@@ -2674,6 +2775,7 @@ static void tracker_parse_categories(Tracker *t, cJSON *category_json, cJSON *la
                     cJSON *target = cJSON_GetObjectItem(cat_json, "target");
                     if (cJSON_IsNumber(target)) the_criterion->goal = target->valueint;
                     the_criterion->hide_progress = parse_hide_progress(cat_json);
+                    the_criterion->calc = parse_calc_stat(cat_json, new_cat->root_name);
 
                     new_cat->criteria[0] = the_criterion;
                 }
@@ -5128,6 +5230,7 @@ static void free_trackable_items(TrackableItem **items, int count) {
                 free(items[i]->linked_goals);
                 items[i]->linked_goals = nullptr;
             }
+            free(items[i]->calc);
             free(items[i]);
             items[i] = nullptr;
         }
@@ -6694,13 +6797,21 @@ void tracker_update(Tracker *t, const AppSettings *settings) {
     // compact stack, which pops the line a second time. Stats only count up inside a world, so a disk
     // value below the one we hold is stale: keep the higher. Off on a world change, where lower is real.
     const bool hermes_stat_floor = settings->using_hermes && t->hermes_active && !world_changed;
+    // A Calculated Stat can go down, so its floor is kept per ingredient (raw game stats) instead.
     std::vector<int> stat_floor;
+    std::vector<double> calc_floor;
     if (hermes_stat_floor) {
         for (int i = 0; i < t->template_data->stat_count; i++) {
             const TrackableCategory *stat_cat = t->template_data->stats[i];
             if (!stat_cat) continue;
-            for (int j = 0; j < stat_cat->criteria_count; j++)
-                stat_floor.push_back(stat_cat->criteria[j] ? stat_cat->criteria[j]->progress : 0);
+            for (int j = 0; j < stat_cat->criteria_count; j++) {
+                const TrackableItem *sub_stat = stat_cat->criteria[j];
+                stat_floor.push_back(sub_stat ? sub_stat->progress : 0);
+                if (sub_stat && sub_stat->calc) {
+                    for (int k = 0; k < sub_stat->calc->ingredient_count; k++)
+                        calc_floor.push_back(sub_stat->calc->ingredients[k].value);
+                }
+            }
         }
     }
 
@@ -6746,11 +6857,22 @@ void tracker_update(Tracker *t, const AppSettings *settings) {
     // template totals are recomputed by tracker_update_stat_linked_goals in the loop below.
     if (hermes_stat_floor) {
         size_t fi = 0;
+        size_t ci = 0;
         for (int i = 0; i < t->template_data->stat_count; i++) {
             TrackableCategory *stat_cat = t->template_data->stats[i];
             if (!stat_cat) continue;
             for (int j = 0; j < stat_cat->criteria_count && fi < stat_floor.size(); j++, fi++) {
                 TrackableItem *sub_stat = stat_cat->criteria[j];
+                if (sub_stat && sub_stat->calc) {
+                    CalcStat *calc = sub_stat->calc;
+                    for (int k = 0; k < calc->ingredient_count && ci < calc_floor.size(); k++, ci++) {
+                        if (calc->ingredients[k].value < calc_floor[ci]) calc->ingredients[k].value = calc_floor[ci];
+                    }
+                    sub_stat->progress = calc_stat_progress(calc);
+                    if (!sub_stat->is_manually_completed && sub_stat->goal > 0)
+                        sub_stat->done = (sub_stat->progress >= sub_stat->goal);
+                    continue;
+                }
                 if (!sub_stat || sub_stat->progress >= stat_floor[fi]) continue;
                 sub_stat->progress = stat_floor[fi];
                 if (!sub_stat->is_manually_completed && sub_stat->goal > 0)
@@ -12704,7 +12826,7 @@ static void render_multistage_goals_section(Tracker *t, const AppSettings *setti
             // Iterate through *completable* stages (all except the last one)
             for (int j = 0; j < goal->stage_count - 1; ++j) {
                 // Determine if the *stage* is considered complete
-                bool is_stage_complete = (goal->current_stage > j) || (goal->stages[j] && goal->stages[j]->satisfied);
+                bool is_stage_complete = ms_stage_cleared(goal, j);
 
                 // Count this stage towards totals as the parent goal is visible
                 total_visible_sub_count++;

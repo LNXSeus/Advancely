@@ -409,6 +409,7 @@ static void deserialize_template_data(char *buffer, TemplateData *target_td) {
             target_td->stats[i]->criteria[j] = (TrackableItem *) calloc(1, sizeof(TrackableItem));
             memcpy(target_td->stats[i]->criteria[j], head, sizeof(TrackableItem));
             head += sizeof(TrackableItem);
+            target_td->stats[i]->criteria[j]->calc = nullptr;
         }
     }
 

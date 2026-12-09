@@ -17,6 +17,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "calc_stats.h"
+
 extern "C" {
 #include <cJSON.h>
 }
@@ -258,6 +260,24 @@ struct CounterLinkedGoal {
     LinkedGoalType type; // Which section to resolve root_name in (LINK_TYPE_ANY = legacy search order)
 };
 
+// One game stat a Calculated Stat reads, referred to by its letter in the formula.
+struct CalcIngredient {
+    int letter; // 0 = A, 1 = B, ...
+    char root_name[192];
+    char stat_category_key[192];
+    char stat_item_key[192];
+    double value;
+};
+
+// A stat whose value comes from a formula over other game stats instead of a single game stat.
+struct CalcStat {
+    char formula[256];
+    bool allow_negative;
+    uint32_t known_mask; // Bit n set = letter 'A' + n is an ingredient
+    int ingredient_count;
+    CalcIngredient ingredients[CALC_MAX_INGREDIENTS];
+};
+
 // A generic struct for a sub-item, like and advancement's criterion or a stat
 struct TrackableItem {
     char root_name[192]; // The unique ID, e.g., "minecraft:husbandry/balanced_diet"
@@ -291,6 +311,9 @@ struct TrackableItem {
 
     // For legacy stat snapshotting
     int initial_progress;
+
+    // Calculated Stats only (nullptr otherwise). Tracker-owned; never valid in the overlay process.
+    CalcStat *calc;
 
     // Flag to allow "conflicting" criteria to overlay parent advancements icon (e.g., hoglin), init with false, cause of calloc
     bool is_shared;
@@ -611,11 +634,22 @@ inline void ms_stage_group_range(const MultiStageGoal *goal, int j, int *first, 
     if (last) *last = l;
 }
 
+// A stage counts as cleared once the goal is past it, or when it is done early inside the current
+// stage's any-order group. A later stage done ahead of time waits until the goal reaches it.
+inline bool ms_stage_cleared(const MultiStageGoal *goal, int j) {
+    if (!goal || !goal->stages || j < 0 || j >= goal->stage_count || !goal->stages[j]) return false;
+    if (j < goal->current_stage) return true;
+    if (!goal->stages[j]->satisfied || goal->current_stage >= goal->stage_count) return false;
+    int last = goal->current_stage;
+    ms_stage_group_range(goal, goal->current_stage, nullptr, &last);
+    return j <= last;
+}
+
 inline int ms_cleared_stage_count(const MultiStageGoal *goal) {
     if (!goal || !goal->stages) return 0;
     int cleared = 0;
     for (int j = 0; j < goal->stage_count; j++) {
-        if (goal->stages[j] && (goal->stages[j]->satisfied || j < goal->current_stage)) cleared++;
+        if (ms_stage_cleared(goal, j)) cleared++;
     }
     return cleared;
 }
