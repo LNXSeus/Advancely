@@ -1,4 +1,11 @@
 {
+	"version":	"1.16.1",
+	"display_version":	"1.16.1",
+	"category":	"all_advancements",
+	"optional_flag":	"_aatool_optimized",
+	"lang_flag":	"",
+	"layout_flag":	"",
+	"category_display_name":	"All Advancements",
 	"general":	{
 		"enable_overlay":	true,
 		"overlay_row_font_size":	20

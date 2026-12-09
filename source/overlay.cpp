@@ -474,6 +474,131 @@ static const char *overlay_item_root(const OverlayDisplayItem &di) {
     return "";
 }
 
+// Whether a row 2/3 goal may wrap: it is not unticked in the overlay's Line Wrapping goal lists.
+static bool overlay_goal_wraps(const AppSettings *s, const OverlayDisplayItem &di) {
+    if (!s->overlay_wrap_enabled) return false;
+    OverlayCompactCounterType kind = COMPACT_COUNTER_ADVANCEMENTS;
+    switch (di.type) {
+        case OverlayDisplayItem::ADVANCEMENT:
+            if (static_cast<TrackableCategory *>(di.item_ptr)->is_recipe) kind = COMPACT_COUNTER_RECIPES;
+            break;
+        case OverlayDisplayItem::STAT: kind = COMPACT_COUNTER_STATS;
+            break;
+        case OverlayDisplayItem::UNLOCK: kind = COMPACT_COUNTER_UNLOCKS;
+            break;
+        case OverlayDisplayItem::CUSTOM: kind = COMPACT_COUNTER_CUSTOM;
+            break;
+        case OverlayDisplayItem::MULTISTAGE: kind = COMPACT_COUNTER_MULTISTAGE;
+            break;
+        case OverlayDisplayItem::COUNTER: kind = COMPACT_COUNTER_COUNTERS;
+            break;
+    }
+    const char *root = overlay_item_root(di);
+    for (int i = 0; i < s->overlay_wrap_excluded_count; i++)
+        if (s->overlay_wrap_excluded[i].kind == kind && strcmp(s->overlay_wrap_excluded[i].root_name, root) == 0)
+            return false;
+    return true;
+}
+
+// Characters in s[0, len), so an umlaut or a Chinese character counts once.
+static int utf8_char_count(const char *s, size_t len) {
+    int n = 0;
+    for (size_t i = 0; i < len; i++)
+        if (((unsigned char) s[i] & 0xC0) != 0x80) n++;
+    return n;
+}
+
+// Byte offset where the trailing "(...)" value of a text starts, or len when it has none; wrapping
+// never breaks inside it. *widest_chars gets its length with the value replaced by the target, so
+// "(3 / 10)" counts as "(10 / 10)" and the break does not move while the value grows. A value
+// without a target counts as at least 3 digits, like the "(999)" the width pass reserves.
+static size_t overlay_wrap_tail(const char *s, size_t len, int *widest_chars) {
+    *widest_chars = 0;
+    if (len < 2 || s[len - 1] != ')') return len;
+    size_t start = len;
+    for (size_t i = len; i-- > 0;) {
+        if (s[i] == '(') {
+            start = i;
+            break;
+        }
+    }
+    if (start == len) return len;
+    *widest_chars = utf8_char_count(s + start, len - start);
+    const char *p = s + start + 1;
+    const char *value = p;
+    while (*p >= '0' && *p <= '9') p++;
+    int value_len = (int) (p - value);
+    while (*p == ' ') p++;
+    if (value_len > 0 && *p == '/') {
+        p++;
+        while (*p == ' ') p++;
+        const char *target = p;
+        while (*p >= '0' && *p <= '9') p++;
+        int target_len = (int) (p - target);
+        if (target_len > 0 && *p == ')' && p + 1 == s + len) *widest_chars += target_len - value_len;
+    } else if (value_len > 0 && value_len < 3 && *p == ')' && p + 1 == s + len) {
+        *widest_chars += 3 - value_len;
+    }
+    return start;
+}
+
+// Breaks the text under a row 2/3 icon into its two lines at the space nearest the middle. It only
+// uses a free line: a name without a progress line, a progress line without a name, or a name longer
+// than the wrap length whose progress line is just a value like "(3 / 10)", which then shares its
+// line with the end of the name. Never breaks inside that value. Rewrites name and progress in place.
+static void overlay_wrap_lines(const AppSettings *s, bool goal_wraps, char *name, size_t name_size,
+                               char *progress, size_t progress_size) {
+    if (!goal_wraps) return;
+    size_t name_len = strlen(name), prog_len = strlen(progress);
+    std::string text;
+    size_t breakable_end;
+    int total_chars;
+    int tail_chars;
+    if (name_len > 0 && prog_len > 0) {
+        if (overlay_wrap_tail(progress, prog_len, &tail_chars) != 0) return;
+        int name_chars = utf8_char_count(name, name_len);
+        if (name_chars <= s->overlay_wrap_chars) return;
+        text = std::string(name) + " " + progress;
+        breakable_end = name_len + 1;
+        total_chars = name_chars + 1 + tail_chars;
+    } else if (name_len > 0 || prog_len > 0) {
+        text = name_len > 0 ? name : progress;
+        breakable_end = overlay_wrap_tail(text.c_str(), text.size(), &tail_chars);
+        total_chars = utf8_char_count(text.c_str(), breakable_end) + tail_chars;
+        if (total_chars <= s->overlay_wrap_chars) return;
+    } else {
+        return;
+    }
+    int best = -1, best_diff = INT_MAX, left_chars = 0;
+    for (size_t i = 0; i < breakable_end; i++) {
+        unsigned char c = (unsigned char) text[i];
+        if (c == ' ' && left_chars > 0) {
+            int diff = abs(left_chars - (total_chars - left_chars - 1));
+            if (diff <= best_diff) {
+                best_diff = diff;
+                best = (int) i;
+            }
+        }
+        if ((c & 0xC0) != 0x80) left_chars++;
+    }
+    if (best < 0) return;
+    snprintf(name, name_size, "%.*s", best, text.c_str());
+    snprintf(progress, progress_size, "%s", text.c_str() + best + 1);
+}
+
+// The wider of the two lines a goal's name and progress text end up as after overlay_wrap_lines.
+static int overlay_wrapped_text_width(TTF_Font *font, const AppSettings *s, bool goal_wraps, const char *name,
+                                      const char *progress) {
+    char line1[256], line2[256];
+    snprintf(line1, sizeof(line1), "%s", name);
+    snprintf(line2, sizeof(line2), "%s", progress);
+    overlay_wrap_lines(s, goal_wraps, line1, sizeof(line1), line2, sizeof(line2));
+    int w1 = 0, w2 = 0;
+    if (line1[0] != '\0') TTF_MeasureString(font, line1, 0, 0, &w1, nullptr);
+    if (line2[0] != '\0') TTF_MeasureString(font, line2, 0, 0, &w2, nullptr);
+    return w1 > w2 ? w1 : w2;
+}
+
 // --- Settle animation ----------------------------------------------------
 // A row that stands still (frozen, or a Page-mode page that already holds every
 // remaining item) would otherwise jump when a cleared item's slot disappears and the
@@ -4451,7 +4576,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 char name_buf[256] = {0};
                 char potential_progress_buf[64] = {0};
                 char longest_criterion_buf[256] = {0};
-                int w_name = 0, w_progress = 0, w_criterion = 0;
+                int w_name = 0, w_criterion = 0, w_stages = 0;
+                bool wraps = overlay_goal_wraps(settings, display_item);
 
                 if (display_item.type == OverlayDisplayItem::ADVANCEMENT) {
                     auto *adv = static_cast<TrackableCategory *>(display_item.item_ptr);
@@ -4462,7 +4588,6 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     if (adv->criteria_count > 0) {
                         snprintf(potential_progress_buf, sizeof(potential_progress_buf), "(%d / %d)",
                                  adv->criteria_count, adv->criteria_count);
-                        TTF_MeasureString(o->font, potential_progress_buf, 0, 0, &w_progress, nullptr);
 
                         for (int j = 0; j < adv->criteria_count; ++j) {
                             if (adv->criteria[j] && strlen(adv->criteria[j]->display_name) > strlen(
@@ -4551,9 +4676,9 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         for (const char *text: texts) {
                             if (text != stage->display_text && text[0] == '\0') continue;
                             snprintf(temp_stage_buf, sizeof(temp_stage_buf), "%s%s", text, stage_suffix);
-                            if (strlen(temp_stage_buf) > strlen(longest_criterion_buf)) {
-                                strcpy(longest_criterion_buf, temp_stage_buf);
-                            }
+                            int w_stage = overlay_wrapped_text_width(o->font, settings, wraps, name_buf,
+                                                                     temp_stage_buf);
+                            if (w_stage > w_stages) w_stages = w_stage;
                         }
                     }
                 } else if (display_item.type == OverlayDisplayItem::COUNTER) {
@@ -4565,14 +4690,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                              counter->linked_goal_count, counter->linked_goal_count);
                 }
 
-                if (potential_progress_buf[0] != '\0')
-                    TTF_MeasureString(
-                        o->font, potential_progress_buf, 0, 0, &w_progress, nullptr);
-                if (longest_criterion_buf[0] != '\0')
-                    TTF_MeasureString(o->font, longest_criterion_buf, 0, 0,
-                                      &w_criterion, nullptr);
+                // A criterion or sub-stat line never wraps, and the full name stays above it.
+                int w_pair = overlay_wrapped_text_width(o->font, settings, wraps, name_buf, potential_progress_buf);
+                if (longest_criterion_buf[0] != '\0') {
+                    TTF_MeasureString(o->font, longest_criterion_buf, 0, 0, &w_criterion, nullptr);
+                    if (w_name > w_criterion) w_criterion = w_name;
+                }
 
-                float item_max_text_width = fmaxf((float) w_name, fmaxf((float) w_progress, (float) w_criterion));
+                float item_max_text_width = fmaxf((float) w_pair, fmaxf((float) w_stages, (float) w_criterion));
                 max_text_width_row2 = fmaxf(max_text_width_row2, item_max_text_width);
             }
 
@@ -4853,6 +4978,9 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         }
                         render_texture_with_alpha(o->renderer, tex, anim_tex, &icon_rect, tile_alpha);
 
+                        overlay_wrap_lines(settings, overlay_goal_wraps(settings, display_item), name_buf,
+                                           sizeof(name_buf), progress_buf, sizeof(progress_buf));
+
                         // An empty name takes no line, so the progress line moves up into its place.
                         float name_h = 0.0f;
                         SDL_Texture *name_texture = get_text_texture_from_cache(o, o->font, name_buf, text_color);
@@ -4970,7 +5098,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
 
             char name_buf[256] = {0};
             char longest_progress_buf[256] = {0}; // To store the potentially longest progress/stage text
-            int w_name = 0, w_progress = 0;
+            int w_name = 0, w_reserved = 0, w_stages = 0;
+            bool wraps = overlay_goal_wraps(settings, display_item);
 
             switch (display_item.type) {
                 case OverlayDisplayItem::ADVANCEMENT: {
@@ -4981,6 +5110,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     if (adv->criteria_count > 0) {
                         snprintf(longest_progress_buf, sizeof(longest_progress_buf), "(%d / %d)",
                                  adv->criteria_count, adv->criteria_count);
+                        // The last missing criterion replaces the count and never wraps with the name.
+                        w_reserved = w_name;
                     }
                     break;
                 }
@@ -5083,9 +5214,9 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         for (const char *text: texts) {
                             if (text != stage->display_text && text[0] == '\0') continue;
                             snprintf(temp_stage_buf, sizeof(temp_stage_buf), "%s%s", text, stage_suffix);
-                            if (strlen(temp_stage_buf) > strlen(longest_progress_buf)) {
-                                strcpy(longest_progress_buf, temp_stage_buf);
-                            }
+                            int w_stage = overlay_wrapped_text_width(o->font, settings, wraps, name_buf,
+                                                                     temp_stage_buf);
+                            if (w_stage > w_stages) w_stages = w_stage;
                         }
                     }
                     break;
@@ -5102,11 +5233,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 default: break;
             }
 
-            if (longest_progress_buf[0] != '\0') {
-                TTF_MeasureString(o->font, longest_progress_buf, 0, 0, &w_progress, nullptr);
-            }
-
-            float item_max_text_width = fmaxf((float) w_name, (float) w_progress);
+            int w_pair = overlay_wrapped_text_width(o->font, settings, wraps, name_buf, longest_progress_buf);
+            float item_max_text_width = fmaxf((float) w_pair, fmaxf((float) w_reserved, (float) w_stages));
             max_text_width_row3 = fmaxf(max_text_width_row3, item_max_text_width);
         }
 
@@ -5410,6 +5538,9 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     }
                     render_texture_with_alpha(o->renderer, tex, anim_tex, &icon_rect, tile_alpha);
 
+
+                    overlay_wrap_lines(settings, overlay_goal_wraps(settings, display_item), name_buf,
+                                       sizeof(name_buf), progress_buf, sizeof(progress_buf));
 
                     // Text rendering uses cell_width_row3 for centering
                     // An empty name takes no line, so the progress line moves up into its place.

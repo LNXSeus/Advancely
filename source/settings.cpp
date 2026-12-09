@@ -167,6 +167,19 @@ static bool compact_stack_different(const AppSettings *a, const AppSettings *b) 
     return false;
 }
 
+// True if the overlay line wrapping settings differ (on/off, character count, excluded goals).
+static bool overlay_wrap_different(const AppSettings *a, const AppSettings *b) {
+    if (a->overlay_wrap_enabled != b->overlay_wrap_enabled || a->overlay_wrap_chars != b->overlay_wrap_chars ||
+        a->overlay_wrap_excluded_count != b->overlay_wrap_excluded_count)
+        return true;
+    for (int i = 0; i < a->overlay_wrap_excluded_count; i++) {
+        if (a->overlay_wrap_excluded[i].kind != b->overlay_wrap_excluded[i].kind ||
+            strcmp(a->overlay_wrap_excluded[i].root_name, b->overlay_wrap_excluded[i].root_name) != 0)
+            return true;
+    }
+    return false;
+}
+
 // Points at one of the two Compact goal-selection models (panel cycle or pop-out stack) so the
 // shared selection UI below can edit either.
 struct CompactSelTarget {
@@ -560,6 +573,164 @@ static void compact_selection_ui(const char *suffix, const TemplateData *ctd, co
     }
 }
 
+// The overlay's Line Wrapping goal lists: one dropdown per goal type with the template's goals, ticked
+// when the goal may wrap, and All / None beside it. Settings keep the unticked goals, so the goals of
+// a newly loaded template wrap by default.
+static void overlay_wrap_goal_ui(const TemplateData *ctd, bool modern, AppSettings *s) {
+    struct WrapRow {
+        const char *root;
+        const char *name;
+        SDL_Texture *tex;
+        AnimatedTexture *anim;
+    };
+    auto excluded_index = [&](OverlayCompactCounterType kind, const char *root) -> int {
+        for (int i = 0; i < s->overlay_wrap_excluded_count; i++)
+            if (s->overlay_wrap_excluded[i].kind == kind && strcmp(s->overlay_wrap_excluded[i].root_name, root) == 0)
+                return i;
+        return -1;
+    };
+    auto set_wraps = [&](OverlayCompactCounterType kind, const char *root, bool on) {
+        int idx = excluded_index(kind, root);
+        if (on && idx >= 0) {
+            for (int j = idx; j < s->overlay_wrap_excluded_count - 1; j++)
+                s->overlay_wrap_excluded[j] = s->overlay_wrap_excluded[j + 1];
+            s->overlay_wrap_excluded_count--;
+        } else if (!on && idx < 0 && s->overlay_wrap_excluded_count < MAX_COMPACT_CYCLE_ITEMS) {
+            CompactCycleItem *ci = &s->overlay_wrap_excluded[s->overlay_wrap_excluded_count++];
+            ci->kind = kind;
+            strncpy(ci->root_name, root, sizeof(ci->root_name) - 1);
+            ci->root_name[sizeof(ci->root_name) - 1] = '\0';
+            ci->order = 0;
+        }
+    };
+    // The goal at template index i for `kind`, if the overlay shows it in Row 2 or 3.
+    auto row_at = [&](OverlayCompactCounterType kind, int i, WrapRow *out) -> bool {
+        if (kind == COMPACT_COUNTER_ADVANCEMENTS || kind == COMPACT_COUNTER_RECIPES) {
+            if (i >= ctd->advancement_count || !ctd->advancements[i]) return false;
+            TrackableCategory *a = ctd->advancements[i];
+            if (a->is_recipe != (kind == COMPACT_COUNTER_RECIPES) ||
+                goal_is_hidden(a->is_hidden, s, adv_hidden_type(a)))
+                return false;
+            *out = {a->root_name, a->display_name, a->texture, a->anim_texture};
+        } else if (kind == COMPACT_COUNTER_STATS) {
+            if (i >= ctd->stat_count || !ctd->stats[i]) return false;
+            TrackableCategory *st = ctd->stats[i];
+            if (goal_is_hidden(st->is_hidden, s, st->is_post_run ? OVERLAY_HIDDEN_POST_RUN_STATS : OVERLAY_HIDDEN_STATS))
+                return false;
+            if (st->is_single_stat_category && st->criteria_count > 0 && st->criteria[0] &&
+                st->criteria[0]->goal <= 0 && st->icon_path[0] == '\0')
+                return false;
+            *out = {st->root_name, st->display_name, st->texture, st->anim_texture};
+        } else if (kind == COMPACT_COUNTER_UNLOCKS) {
+            if (i >= ctd->unlock_count || !ctd->unlocks[i]) return false;
+            TrackableItem *u = ctd->unlocks[i];
+            if (goal_is_hidden(u->is_hidden, s, OVERLAY_HIDDEN_UNLOCKS)) return false;
+            *out = {u->root_name, u->display_name, u->texture, u->anim_texture};
+        } else if (kind == COMPACT_COUNTER_CUSTOM) {
+            if (i >= ctd->custom_goal_count || !ctd->custom_goals[i]) return false;
+            TrackableItem *cg = ctd->custom_goals[i];
+            if (goal_is_hidden(cg->is_hidden, s, OVERLAY_HIDDEN_CUSTOM)) return false;
+            *out = {cg->root_name, cg->display_name, cg->texture, cg->anim_texture};
+        } else if (kind == COMPACT_COUNTER_MULTISTAGE) {
+            if (i >= ctd->multi_stage_goal_count || !ctd->multi_stage_goals[i]) return false;
+            MultiStageGoal *g = ctd->multi_stage_goals[i];
+            if (goal_is_hidden(g->is_hidden, s, OVERLAY_HIDDEN_MULTISTAGE)) return false;
+            *out = {g->root_name, g->display_name, g->texture, g->anim_texture};
+        } else if (kind == COMPACT_COUNTER_COUNTERS) {
+            if (i >= ctd->counter_goal_count || !ctd->counter_goals[i]) return false;
+            CounterGoal *cg = ctd->counter_goals[i];
+            if (goal_is_hidden(cg->is_hidden, s, OVERLAY_HIDDEN_COUNTERS)) return false;
+            *out = {cg->root_name, cg->display_name, cg->texture, cg->anim_texture};
+        } else {
+            return false;
+        }
+        return true;
+    };
+    int scan_max = ctd->advancement_count;
+    if (ctd->stat_count > scan_max) scan_max = ctd->stat_count;
+    if (ctd->unlock_count > scan_max) scan_max = ctd->unlock_count;
+    if (ctd->custom_goal_count > scan_max) scan_max = ctd->custom_goal_count;
+    if (ctd->multi_stage_goal_count > scan_max) scan_max = ctd->multi_stage_goal_count;
+    if (ctd->counter_goal_count > scan_max) scan_max = ctd->counter_goal_count;
+
+    static int s_wrap_anchor[COMPACT_COUNTER_TYPE_COUNT];
+    static bool s_wrap_anchor_init = false;
+    if (!s_wrap_anchor_init) {
+        for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++) s_wrap_anchor[i] = -1;
+        s_wrap_anchor_init = true;
+    }
+    std::vector<int> rows;
+    auto kind_combo = [&](const char *label, OverlayCompactCounterType kind, const char *type_name) {
+        rows.clear();
+        WrapRow r;
+        int wrapping = 0;
+        for (int i = 0; i < scan_max; i++) {
+            if (!row_at(kind, i, &r)) continue;
+            rows.push_back(i);
+            if (excluded_index(kind, r.root) < 0) wrapping++;
+        }
+        if (rows.empty()) return;
+        char preview[48];
+        snprintf(preview, sizeof(preview), "%d of %d wrap", wrapping, (int) rows.size());
+        char combo_label[96];
+        snprintf(combo_label, sizeof(combo_label), "%s##wrapgoals", label);
+        if (ImGui::BeginCombo(combo_label, preview)) {
+            ImGuiListClipper clipper;
+            clipper.Begin((int) rows.size(), goal_icon_row_height());
+            while (clipper.Step()) {
+                for (int ri = clipper.DisplayStart; ri < clipper.DisplayEnd; ri++) {
+                    int i = rows[ri];
+                    if (!row_at(kind, i, &r)) continue;
+                    bool on = excluded_index(kind, r.root) < 0;
+                    if (goal_icon_selectable(r.root, r.name[0] ? r.name : r.root, on, r.tex, r.anim)) {
+                        int &anchor = s_wrap_anchor[kind];
+                        if (ImGui::GetIO().KeyShift && anchor >= 0 && anchor != i) {
+                            int lo = anchor < i ? anchor : i;
+                            int hi = anchor < i ? i : anchor;
+                            WrapRow rr;
+                            for (int k = lo; k <= hi; k++)
+                                if (row_at(kind, k, &rr)) set_wraps(kind, rr.root, !on);
+                        } else {
+                            set_wraps(kind, r.root, !on);
+                        }
+                        anchor = i;
+                    }
+                }
+            }
+            ImGui::EndCombo();
+        }
+        if (settings_tooltip_wanted()) {
+            char tip[384];
+            snprintf(tip, sizeof(tip),
+                     "Which %s may wrap their text into the free second line below the icon.\n"
+                     "Goals hidden in the template are left out unless \"Show Hidden Goals\" covers them.\n"
+                     "Shift+Click to range-select.\n"
+                     "Default: All", type_name);
+            settings_tooltip(tip);
+        }
+        ImGui::SameLine();
+        char all_id[48], none_id[48];
+        snprintf(all_id, sizeof(all_id), "All##wrap%dall", (int) kind);
+        snprintf(none_id, sizeof(none_id), "None##wrap%dnone", (int) kind);
+        if (ImGui::SmallButton(all_id))
+            for (int i: rows)
+                if (row_at(kind, i, &r)) set_wraps(kind, r.root, true);
+        ImGui::SameLine();
+        if (ImGui::SmallButton(none_id))
+            for (int i: rows)
+                if (row_at(kind, i, &r)) set_wraps(kind, r.root, false);
+    };
+
+    kind_combo(modern ? "Wrapping Advancements" : "Wrapping Achievements", COMPACT_COUNTER_ADVANCEMENTS,
+               modern ? "advancements" : "achievements");
+    if (modern) kind_combo("Wrapping Recipes", COMPACT_COUNTER_RECIPES, "recipes");
+    kind_combo("Wrapping Stats", COMPACT_COUNTER_STATS, "stats");
+    kind_combo("Wrapping Unlocks", COMPACT_COUNTER_UNLOCKS, "unlocks");
+    kind_combo("Wrapping Custom Goals", COMPACT_COUNTER_CUSTOM, "custom goals");
+    kind_combo("Wrapping Multi-Stage Goals", COMPACT_COUNTER_MULTISTAGE, "multi-stage goals");
+    kind_combo("Wrapping Counters", COMPACT_COUNTER_COUNTERS, "counters");
+}
+
 // Helper function to robustly compare two AppSettings structs
 // Changing window geometry of overlay and tracker window DO NOT cause the "Unsaved Changes" text to appear.
 static bool are_settings_different(const AppSettings *a, const AppSettings *b) {
@@ -662,6 +833,7 @@ static bool are_settings_different(const AppSettings *a, const AppSettings *b) {
         a->overlay_show_hidden_goals != b->overlay_show_hidden_goals ||
         memcmp(a->overlay_show_hidden_type, b->overlay_show_hidden_type, sizeof(a->overlay_show_hidden_type)) != 0 ||
         a->overlay_stat_cycle_speed != b->overlay_stat_cycle_speed ||
+        overlay_wrap_different(a, b) ||
         a->overlay_clear_animation != b->overlay_clear_animation ||
         a->overlay_clear_fade_enabled != b->overlay_clear_fade_enabled ||
         a->overlay_clear_fade_time != b->overlay_clear_fade_time ||
@@ -921,6 +1093,7 @@ static bool overlay_settings_different(const AppSettings *a, const AppSettings *
             a->overlay_clear_fade_time != b->overlay_clear_fade_time ||
             a->overlay_settle_time != b->overlay_settle_time ||
             a->overlay_stat_cycle_speed != b->overlay_stat_cycle_speed ||
+            overlay_wrap_different(a, b) ||
 
             // Row spacing / sizing.
             a->overlay_row1_spacing != b->overlay_row1_spacing ||
@@ -4350,6 +4523,46 @@ settings_tooltip(tooltip_buffer); \
                                  "The time in seconds before cycling to the next sub-stat on a multi-stat goal on the overlay.\n"
                                  "Default: %.1f s", DEFAULT_OVERLAY_STAT_CYCLE_SPEED);
                         settings_tooltip(substat_cycling_interval_tooltip_buffer);
+                    }
+
+                    if (!overlay_compact_mode) {
+                        ImGui::Checkbox("Line Wrapping", &temp_settings.overlay_wrap_enabled);
+                        if (settings_tooltip_wanted()) {
+                            char wrap_tooltip_buffer[768];
+                            snprintf(wrap_tooltip_buffer, sizeof(wrap_tooltip_buffer),
+                                     "Lets long goal text in Rows 2 and 3 break into the free second line below\n"
+                                     "the icon, at the space closest to the middle, which makes the goals narrower.\n"
+                                     "A goal without a progress line wraps its name; a goal with an empty name\n"
+                                     "wraps its progress text (e.g. a multi-stage goal's stage text).\n"
+                                     "A name above a plain count like (3 / 10) moves its last words down next to\n"
+                                     "the count. Criteria and sub-stat lines never share their line.\n"
+                                     "The count itself is never split. The tracker window is not affected.\n"
+                                     "Default: %s", DEFAULT_OVERLAY_WRAP_ENABLED ? "On" : "Off");
+                            settings_tooltip(wrap_tooltip_buffer);
+                        }
+                    }
+                    if (!overlay_compact_mode && temp_settings.overlay_wrap_enabled) {
+                        if (ImGui::DragInt("Wrap After Characters", &temp_settings.overlay_wrap_chars, 0.2f,
+                                           OVERLAY_WRAP_CHARS_MIN, OVERLAY_WRAP_CHARS_MAX)) {
+                            if (temp_settings.overlay_wrap_chars < OVERLAY_WRAP_CHARS_MIN)
+                                temp_settings.overlay_wrap_chars = OVERLAY_WRAP_CHARS_MIN;
+                            if (temp_settings.overlay_wrap_chars > OVERLAY_WRAP_CHARS_MAX)
+                                temp_settings.overlay_wrap_chars = OVERLAY_WRAP_CHARS_MAX;
+                        }
+                        if (settings_tooltip_wanted()) {
+                            char wrap_chars_tooltip_buffer[512];
+                            snprintf(wrap_chars_tooltip_buffer, sizeof(wrap_chars_tooltip_buffer),
+                                     "Only text longer than this many characters wraps. The count counts with\n"
+                                     "its target, so (3 / 10) counts as (10 / 10) and the break doesn't move\n"
+                                     "while the value grows. For a name above a count, only the name counts.\n"
+                                     "Default: %d", DEFAULT_OVERLAY_WRAP_CHARS);
+                            settings_tooltip(wrap_chars_tooltip_buffer);
+                        }
+                        const TemplateData *wrap_td = (t && t->template_data) ? t->template_data : nullptr;
+                        if (wrap_td) {
+                            MC_Version wrap_ver = settings_get_version_from_string(temp_settings.version_str);
+                            overlay_wrap_goal_ui(wrap_td, wrap_ver >= MC_VERSION_1_12, &temp_settings);
+                        }
                     }
 
                     // A cleared goal plays either the crop or the fade, never both, so the crop

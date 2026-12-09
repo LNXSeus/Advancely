@@ -133,6 +133,9 @@ typedef enum {
     X("general.overlay_row2_show_completed", PRESET_GROUP_OVERLAY, "Show Completed Row 2 Goals", 0, NULL) \
     X("general.overlay_row3_show_completed", PRESET_GROUP_OVERLAY, "Show Completed Row 3 Goals", 0, NULL) \
     X("general.overlay_stat_cycle_speed", PRESET_GROUP_OVERLAY, "Sub-Stat Cycle Interval (s)", 0, NULL) \
+    X("general.overlay_wrap_enabled", PRESET_GROUP_OVERLAY, "Line Wrapping", 0, NULL) \
+    X("general.overlay_wrap_chars", PRESET_GROUP_OVERLAY, "Wrap After Characters", 0, NULL) \
+    X("general.overlay_wrap_excluded", PRESET_GROUP_OVERLAY, "Wrapping Goals", 0, NULL) \
     X("general.overlay_clear_animation", PRESET_GROUP_OVERLAY, "Clear Animation (s)", 0, NULL) \
     X("general.overlay_clear_fade_enabled", PRESET_GROUP_OVERLAY, "Clear Fade Out", 0, NULL) \
     X("general.overlay_clear_fade_time", PRESET_GROUP_OVERLAY, "Clear Fade Out Time (s)", 0, NULL) \

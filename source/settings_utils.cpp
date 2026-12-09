@@ -1212,6 +1212,9 @@ void settings_set_defaults(AppSettings *settings) {
     settings->overlay_gap_row2_to_row3 = DEFAULT_OVERLAY_GAP_ROW2_TO_ROW3;
     settings->overlay_gap_row3_to_bottom = DEFAULT_OVERLAY_GAP_ROW3_TO_BOTTOM;
     settings->overlay_stat_cycle_speed = DEFAULT_OVERLAY_STAT_CYCLE_SPEED;
+    settings->overlay_wrap_enabled = DEFAULT_OVERLAY_WRAP_ENABLED;
+    settings->overlay_wrap_chars = DEFAULT_OVERLAY_WRAP_CHARS;
+    settings->overlay_wrap_excluded_count = 0;
     settings->overlay_clear_animation = DEFAULT_OVERLAY_CLEAR_ANIMATION;
     settings->overlay_clear_fade_enabled = DEFAULT_OVERLAY_CLEAR_FADE_ENABLED;
     settings->overlay_clear_fade_time = DEFAULT_OVERLAY_CLEAR_FADE_TIME;
@@ -1750,6 +1753,46 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
         else {
             settings->overlay_stat_cycle_speed = DEFAULT_OVERLAY_STAT_CYCLE_SPEED;
             defaults_were_used = true;
+        }
+
+        const cJSON *wrap_on = cJSON_GetObjectItem(general_settings, "overlay_wrap_enabled");
+        if (wrap_on && cJSON_IsBool(wrap_on))
+            settings->overlay_wrap_enabled = cJSON_IsTrue(wrap_on);
+        else {
+            settings->overlay_wrap_enabled = DEFAULT_OVERLAY_WRAP_ENABLED;
+            defaults_were_used = true;
+        }
+
+        const cJSON *wrap_chars = cJSON_GetObjectItem(general_settings, "overlay_wrap_chars");
+        if (wrap_chars && cJSON_IsNumber(wrap_chars)) {
+            settings->overlay_wrap_chars = wrap_chars->valueint;
+            if (settings->overlay_wrap_chars < OVERLAY_WRAP_CHARS_MIN)
+                settings->overlay_wrap_chars = OVERLAY_WRAP_CHARS_MIN;
+            if (settings->overlay_wrap_chars > OVERLAY_WRAP_CHARS_MAX)
+                settings->overlay_wrap_chars = OVERLAY_WRAP_CHARS_MAX;
+        } else {
+            settings->overlay_wrap_chars = DEFAULT_OVERLAY_WRAP_CHARS;
+            defaults_were_used = true;
+        }
+
+        settings->overlay_wrap_excluded_count = 0;
+        const cJSON *wrap_excluded = cJSON_GetObjectItem(general_settings, "overlay_wrap_excluded");
+        if (wrap_excluded && cJSON_IsArray(wrap_excluded)) {
+            const cJSON *item_entry = nullptr;
+            cJSON_ArrayForEach(item_entry, wrap_excluded) {
+                if (settings->overlay_wrap_excluded_count >= MAX_COMPACT_CYCLE_ITEMS) break;
+                const cJSON *kind = cJSON_GetObjectItem(item_entry, "kind");
+                const cJSON *root = cJSON_GetObjectItem(item_entry, "root");
+                if (!cJSON_IsNumber(kind) || kind->valueint < 0 || kind->valueint >= COMPACT_COUNTER_TYPE_COUNT)
+                    continue;
+                if (!cJSON_IsString(root) || !root->valuestring || root->valuestring[0] == '\0') continue;
+                CompactCycleItem *ci = &settings->overlay_wrap_excluded[settings->overlay_wrap_excluded_count];
+                ci->kind = (OverlayCompactCounterType) kind->valueint;
+                strncpy(ci->root_name, root->valuestring, sizeof(ci->root_name) - 1);
+                ci->root_name[sizeof(ci->root_name) - 1] = '\0';
+                ci->order = 0;
+                settings->overlay_wrap_excluded_count++;
+            }
         }
 
         const cJSON *clear_anim = cJSON_GetObjectItem(general_settings, "overlay_clear_animation");
@@ -3755,6 +3798,20 @@ static void settings_fill_json(cJSON *root, const AppSettings *settings, const T
         cJSON_DeleteItemFromObject(general_obj, "overlay_stat_cycle_speed");
         cJSON_AddItemToObject(general_obj, "overlay_stat_cycle_speed",
                               cJSON_CreateNumber(settings->overlay_stat_cycle_speed));
+        cJSON_DeleteItemFromObject(general_obj, "overlay_wrap_enabled");
+        cJSON_AddItemToObject(general_obj, "overlay_wrap_enabled", cJSON_CreateBool(settings->overlay_wrap_enabled));
+        cJSON_DeleteItemFromObject(general_obj, "overlay_wrap_chars");
+        cJSON_AddItemToObject(general_obj, "overlay_wrap_chars", cJSON_CreateNumber(settings->overlay_wrap_chars));
+        cJSON_DeleteItemFromObject(general_obj, "overlay_wrap_excluded");
+        cJSON *wrap_excluded_array = cJSON_CreateArray();
+        for (int i = 0; i < settings->overlay_wrap_excluded_count; i++) {
+            const CompactCycleItem *ci = &settings->overlay_wrap_excluded[i];
+            cJSON *item_obj = cJSON_CreateObject();
+            cJSON_AddItemToObject(item_obj, "kind", cJSON_CreateNumber(ci->kind));
+            cJSON_AddItemToObject(item_obj, "root", cJSON_CreateString(ci->root_name));
+            cJSON_AddItemToArray(wrap_excluded_array, item_obj);
+        }
+        cJSON_AddItemToObject(general_obj, "overlay_wrap_excluded", wrap_excluded_array);
         cJSON_DeleteItemFromObject(general_obj, "overlay_clear_animation");
         cJSON_AddItemToObject(general_obj, "overlay_clear_animation",
                               cJSON_CreateNumber(settings->overlay_clear_animation));

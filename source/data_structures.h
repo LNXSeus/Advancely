@@ -574,13 +574,16 @@ inline void ms_stage_progress_suffix(char *out, size_t out_size, const SubGoal *
 }
 
 // The widest that suffix can ever get, for the layout passes that reserve room up front instead of
-// measuring the value a stage happens to show right now.
+// measuring the value a stage happens to show right now. A stage without a target reserves room
+// for 3 digits, like custom goals and stats do.
 inline void ms_stage_progress_suffix_widest(char *out, size_t out_size, const SubGoal *stage) {
     if (!out || out_size == 0) return;
     const int target = ms_stage_shown_target(stage);
     if (target > 0) snprintf(out, out_size, " (%d/%d)", target, target);
-    else if (target == -1) snprintf(out, out_size, " (%d)", ms_stage_shown_progress(stage));
-    else out[0] = '\0';
+    else if (target == -1) {
+        const int progress = ms_stage_shown_progress(stage);
+        snprintf(out, out_size, " (%d)", progress > 999 ? progress : 999);
+    } else out[0] = '\0';
 }
 
 // Represents a complete multi-stage goal

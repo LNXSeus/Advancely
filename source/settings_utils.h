@@ -156,6 +156,10 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 #define DEFAULT_IGT_FREEZE_ON_COMPLETION true // If true, the IGT freezes at the final time once the run is completed
 
 #define DEFAULT_OVERLAY_STAT_CYCLE_SPEED 3.0f // Default: cycle every 3 seconds
+#define DEFAULT_OVERLAY_WRAP_ENABLED true // Long goal text below a Row 2/3 icon may break into the free second line
+#define DEFAULT_OVERLAY_WRAP_CHARS 8 // Text longer than this many characters wraps
+#define OVERLAY_WRAP_CHARS_MIN 1
+#define OVERLAY_WRAP_CHARS_MAX 200
 #define DEFAULT_OVERLAY_CLEAR_ANIMATION (-1.2f) // Seconds for the clear (crop) animation; 0 = instant, sign = direction
 #define DEFAULT_OVERLAY_CLEAR_FADE_ENABLED false // Items only crop away unless the fade is turned on
 #define DEFAULT_OVERLAY_CLEAR_FADE_TIME DEFAULT_COMPACT_STACK_FADE_TIME // Seconds a leaving item takes to fade out
@@ -963,6 +967,12 @@ struct AppSettings {
     float overlay_gap_row2_to_row3; // Extra vertical gap between row 2 and row 3 (pixels).
     float overlay_gap_row3_to_bottom; // Extra vertical gap between row 3 and the bottom window edge (pixels).
     float overlay_stat_cycle_speed; // Time in seconds between cycling sub-stats on the overlay.
+    bool overlay_wrap_enabled; // Long Row 2/3 goal text may break into the free second line.
+    int overlay_wrap_chars; // Text longer than this many characters wraps.
+    // Goals that never wrap, by kind (OverlayCompactCounterType) and root_name. Stored as exclusions
+    // so every goal of a newly loaded template wraps by default.
+    CompactCycleItem overlay_wrap_excluded[MAX_COMPACT_CYCLE_ITEMS];
+    int overlay_wrap_excluded_count;
     float overlay_clear_animation; // Seconds for the item clear (crop) animation; 0 = instant, sign = direction.
     bool overlay_clear_fade_enabled; // Fade a leaving item out on top of the crop (needs a transparent overlay).
     float overlay_clear_fade_time; // Seconds a leaving item takes to fade out.
