@@ -281,6 +281,8 @@ struct Tracker {
     void *hermes_coop_stat_cache; // Per-player stat values for CUMULATIVE merge delta tracking
     // (std::unordered_map<std::string, int>*, managed in tracker.cpp)
     void *calc_player_store; // Co-op: each player's raw Calculated Stat ingredient values (CalcPlayerStore*)
+    void *hermes_live_stats; // Local player's latest Hermes value per stat root name, for the editor's
+    // Calculated Stat preview (std::unordered_map<std::string, double>*, managed in tracker.cpp)
 
     // Hermes replay disk-authority: last-modified time (unix ms) of the advancement/achievement
     // source file read during the most recent rebuild. The replay only re-applies an advancement
@@ -528,6 +530,14 @@ void tracker_reinit_paths(Tracker *t, const AppSettings *settings);
  * @param settings A pointer to the application settings.
  */
 void tracker_refresh_hermes_log(Tracker *t, const AppSettings *settings);
+
+/**
+ * @brief The local player's latest Hermes value for a stat in the current world, newer than the
+ * stats file until the game saves.
+ * @param root_name The stat as a template spells it (e.g. "minecraft:custom/minecraft:jump").
+ * @return false when Hermes reported nothing for that stat yet.
+ */
+bool tracker_hermes_live_stat(const Tracker *t, const char *root_name, double *value);
 
 /**
  * @brief Loads and parses all data from template and language files.

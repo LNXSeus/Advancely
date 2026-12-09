@@ -547,7 +547,7 @@ and also updates the section completion counters. If only a criterion or sub-sta
 its parent. Searching for a counter's or text header's name also shows the goals linked to it, and goal descriptions
 are searched too.
 
-Keywords such as `row1`, `row2`, `row3`, `hidden`, `complex`, `multi`, `post`, `pos`, and `desc` filter by goal properties.
+Keywords such as `row1`, `row2`, `row3`, `hidden`, `complex`, `multi`, `post`, `calc`, `pos`, and `desc` filter by goal properties.
 They work in both the tracker and the template editor, and the full list is in each search box's tooltip.
 
 ### Section Completion Counters
@@ -766,6 +766,13 @@ explained in its tooltip, so this only covers what isn't obvious at first glance
   automatic tracker layout. On the tracker, `Show All` (inverted or not) shows it during the run as well, the four
   `Hide ...` modes only once the run is completed, and `Show Only Incomplete` / `Show Only Completed` never. The Visual
   Layout Editor always shows it so it can be placed.
+* **Calculated Stats**: `Calculated` makes a stat or sub-stat take its value from a formula over other game stats, its
+  ingredients `A`, `B`, `C`..., e.g. `(A - B + 9*(C - D)) / 9` for gold blocks from ingots and blocks picked up and
+  dropped. The formula takes `+ - * /`, brackets and decimals; only the final result is rounded, dividing by `0` gives
+  `0`, and the result stays at `0` or above unless `Allow Negative` is ticked. A calculated stat goes by its category
+  key, a calculated sub-stat by its root name, which is then only an ID. Next to `Formula OK`, the editor shows the
+  result for the tracker's current world. In co-op, `Cumulative` adds up each ingredient across players before the formula
+  runs, while `Highest` takes the best player's result. Available from 1.7.2 on.
 * **Hiding**: `Hidden` affects the automatic layout and the overlay. Each manual position has its own `Hide` checkbox
   for the manual layout. An empty `Display Name` hands its spot to the progress text.
 * **List Tools**: Number items with the small badges and press `Sort` (or drag a row by its handle) to reorder. The

@@ -6616,6 +6616,131 @@ void temp_creator_request_import(const char *zip_path) {
     s_pending_import_path[sizeof(s_pending_import_path) - 1] = '\0';
 }
 
+// Where the editor's Calculated Stat preview reads its numbers from: the tracker's current world.
+struct CalcPreviewSource {
+    const Tracker *tracker; // Its stats file and the live Hermes values of its current world
+    bool version_matches; // The tracker runs the template's Minecraft version, so the stat keys line up
+    bool modern; // 1.13+ nests stats as "stats" -> category -> item, older versions use flat keys
+};
+
+// The parsed stats file behind the preview. Re-read only when the file changes, checked at most once a
+// second, so the preview costs a few lookups per frame. The destructor frees it on exit.
+struct CalcPreviewCache {
+    std::string path;
+    uint64_t mtime_ms = 0;
+    double last_check = -1.0;
+    cJSON *json = nullptr;
+
+    ~CalcPreviewCache() { cJSON_Delete(json); }
+
+    const cJSON *get(const char *stats_path) {
+        const double now = ImGui::GetTime();
+        if (path == stats_path && last_check >= 0.0 && now - last_check < 1.0) return json;
+        last_check = now;
+        const uint64_t mtime = get_file_mtime_ms(stats_path);
+        if (path != stats_path || mtime != mtime_ms) {
+            cJSON_Delete(json);
+            json = (mtime != 0) ? cJSON_from_file(stats_path) : nullptr;
+            path = stats_path;
+            mtime_ms = mtime;
+        }
+        return json;
+    }
+};
+
+static CalcPreviewCache s_calc_preview_cache;
+
+// One ingredient's value in the preview's stats file, 0 when the player doesn't have the stat yet.
+static double tc_calc_preview_value(const cJSON *stats_json, const char *root_name, bool modern) {
+    if (!stats_json) return 0.0;
+    const cJSON *entry = nullptr;
+    if (modern) {
+        const char *slash = strchr(root_name, '/');
+        if (!slash) return 0.0;
+        std::string category(root_name, slash - root_name);
+        const cJSON *category_obj = cJSON_GetObjectItem(cJSON_GetObjectItem(stats_json, "stats"), category.c_str());
+        entry = category_obj ? cJSON_GetObjectItem(category_obj, slash + 1) : nullptr;
+    } else {
+        entry = cJSON_GetObjectItem(stats_json, root_name);
+    }
+    return cJSON_IsNumber(entry) ? entry->valuedouble : 0.0;
+}
+
+// The "Result" next to "Formula OK", right-aligned to the formula field: the stat's value in the tracker's
+// current world, with each ingredient's value in its tooltip. Only called for a formula that checks out.
+static void tc_render_calc_preview(const EditorTrackableItem &crit, const CalcPreviewSource &source,
+                                   float line_start_x) {
+    char text[96];
+    double values[CALC_MAX_INGREDIENTS] = {};
+    const bool has_world = source.tracker && source.tracker->stats_path[0] != '\0';
+    const cJSON *stats_json = (source.version_matches && has_world)
+                                  ? s_calc_preview_cache.get(source.tracker->stats_path)
+                                  : nullptr;
+    // 1.13+ files nest everything under "stats", older ones are flat: the other format means the world
+    // runs a different Minecraft version than the tracker is set to.
+    const bool format_matches = !stats_json || stats_json->child == nullptr ||
+                                ((cJSON_IsObject(cJSON_GetObjectItem(stats_json, "stats")) != 0) == source.modern);
+    if (!source.version_matches) {
+        snprintf(text, sizeof(text), "Result: tracker runs another version");
+    } else if (!has_world) {
+        snprintf(text, sizeof(text), "Result: no stats file");
+    } else if (!format_matches) {
+        snprintf(text, sizeof(text), "Result: world runs another version");
+    } else {
+        for (const auto &ing: crit.ingredients) {
+            if (ing.letter < 'A' || ing.letter > 'Z') continue;
+            double value = tc_calc_preview_value(stats_json, ing.root_name, source.modern);
+            double live;
+            if (tracker_hermes_live_stat(source.tracker, ing.root_name, &live) && live > value) value = live;
+            values[ing.letter - 'A'] = value;
+        }
+        const double exact = calc_formula_evaluate(crit.formula.c_str(), values, tc_calc_known_mask(crit));
+        const int shown = calc_result_to_progress(exact, crit.allow_negative);
+        if (std::fabs(exact - (double) shown) > 1e-9) {
+            snprintf(text, sizeof(text), "Result: %d (%.3f)", shown, exact);
+        } else {
+            snprintf(text, sizeof(text), "Result: %d", shown);
+        }
+    }
+
+    ImGui::SameLine();
+    const float text_x = line_start_x + ImGui::CalcItemWidth() - ImGui::CalcTextSize(text).x;
+    if (text_x > ImGui::GetCursorPosX()) ImGui::SetCursorPosX(text_x);
+    const bool has_result = source.version_matches && has_world && format_matches;
+    if (has_result) {
+        ImGui::TextUnformatted(text);
+    } else {
+        ImGui::TextDisabled("%s", text);
+    }
+    if (ImGui::IsItemHovered()) {
+        char tooltip_buffer[1536];
+        if (!source.version_matches) {
+            snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                     "The tracker runs a different Minecraft version than this template,\n"
+                     "so its world can't be used for the result.");
+        } else if (!has_world) {
+            snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                     "The tracker found no stats file in its current world.\n"
+                     "The world may not be saved yet, or it runs a different Minecraft version.");
+        } else if (!format_matches) {
+            snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                     "The tracker's current world runs a different Minecraft version,\n"
+                     "its stats file uses another format.");
+        } else {
+            int p = snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                             "The result in the tracker's current world.\n"
+                             "Uses the live Hermes values, otherwise the last saved stats.\n");
+            for (const auto &ing: crit.ingredients) {
+                if (p < 0 || p >= (int) sizeof(tooltip_buffer)) break;
+                if (ing.letter < 'A' || ing.letter > 'Z') continue;
+                p += snprintf(tooltip_buffer + p, sizeof(tooltip_buffer) - p, "\n%c = %.15g   %s", ing.letter,
+                              values[ing.letter - 'A'], ing.root_name);
+            }
+        }
+        ImGui::SetTooltip("%s", tooltip_buffer);
+    }
+}
+
 // Keeps the ingredients in letter order (A, B, C...), so one removed and added back returns to its place.
 static void tc_calc_insert_ingredient(EditorTrackableItem &crit, const EditorCalcIngredient &ing) {
     auto it = crit.ingredients.begin();
@@ -6633,7 +6758,7 @@ static void tc_calc_insert_ingredient(EditorTrackableItem &crit, const EditorCal
  * @return true when the user asked to import ingredients from a player stats file.
  */
 static bool tc_render_calc_stat_section(EditorTrackableItem &crit, const char *category_key,
-                                        SaveMessageType &save_message_type) {
+                                        const CalcPreviewSource &preview, SaveMessageType &save_message_type) {
     bool import_requested = false;
 
     bool calculated = crit.calculated;
@@ -6765,7 +6890,9 @@ static bool tc_render_calc_stat_section(EditorTrackableItem &crit, const char *c
     }
     char formula_error[128];
     if (calc_formula_check(crit.formula.c_str(), used, formula_error, sizeof(formula_error))) {
+        const float line_start_x = ImGui::GetCursorPosX();
         ImGui::TextDisabled("Formula OK");
+        tc_render_calc_preview(crit, preview, line_start_x);
     } else {
         ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "%s", formula_error);
     }
@@ -7388,6 +7515,12 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
 
     // --- Version-dependent labels ---
     MC_Version creator_selected_version = settings_get_version_from_string(creator_version_str);
+
+    const CalcPreviewSource calc_preview = {
+        t,
+        settings_get_version_from_string(app_settings->version_str) == creator_selected_version,
+        creator_selected_version >= MC_VERSION_1_13
+    };
 
     auto open_calc_ingredient_import = [&](int stat_index, int crit_index) {
         char start_path[MAX_PATH_LENGTH];
@@ -15233,7 +15366,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                             }
                             if (creator_selected_version > MC_VERSION_1_6_4) {
                                 ImGui::PushID("simple_calc");
-                                if (tc_render_calc_stat_section(simple_crit, stat_cat.root_name, save_message_type)) {
+                                if (tc_render_calc_stat_section(simple_crit, stat_cat.root_name, calc_preview, save_message_type)) {
                                     open_calc_ingredient_import(
                                         (int) (&stat_cat - current_template_data.stats.data()), 0);
                                 }
@@ -15996,7 +16129,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     }
                                 }
                                 if (creator_selected_version > MC_VERSION_1_6_4 &&
-                                    tc_render_calc_stat_section(crit, nullptr, save_message_type)) {
+                                    tc_render_calc_stat_section(crit, nullptr, calc_preview, save_message_type)) {
                                     open_calc_ingredient_import(
                                         (int) (&stat_cat - current_template_data.stats.data()), (int) j);
                                 } {
@@ -27995,6 +28128,19 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
             }
             return true;
         };
+        // A calculated stat's root name is only its ID, so its ingredients are what has to fit the version.
+        auto stat_item_warning = [&](const EditorTrackableItem &c) -> const char * {
+            if (!c.calculated) {
+                return root_name_valid_for_version(c.root_name, true)
+                           ? nullptr
+                           : "Warning: Root name format does not match this Minecraft version.";
+            }
+            for (const auto &ing: c.ingredients) {
+                if (!root_name_valid_for_version(ing.root_name, true))
+                    return "Warning: An ingredient's root name format does not match this Minecraft version.";
+            }
+            return nullptr;
+        };
         // Structural guards that genuinely prevent an entry from being imported (out-of-range / missing
         // parent). These always block selection; they protect the import loops from indexing past the end.
         auto entry_blocking_reason = [&](int i) -> const char * {
@@ -28050,9 +28196,10 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                 case IFTS_STATS: {
                     const auto &cat = s_template_import_data.stats[i];
                     for (const auto &c: cat.criteria) {
-                        if (!root_name_valid_for_version(c.root_name, true))
-                            return
-                                    "Warning: Contains a sub-stat whose root name format does not match this Minecraft version.";
+                        const char *warning = stat_item_warning(c);
+                        if (!warning) continue;
+                        if (c.calculated || cat.is_simple_stat) return warning;
+                        return "Warning: Contains a sub-stat whose root name format does not match this Minecraft version.";
                     }
                     return nullptr;
                 }
@@ -28065,9 +28212,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                 }
                 case IFTS_TEMPLATE_SUB_STATS: {
                     int p = s_template_import_parent_index;
-                    if (!root_name_valid_for_version(s_template_import_data.stats[p].criteria[i].root_name, true))
-                        return "Warning: Root name format does not match this Minecraft version.";
-                    return nullptr;
+                    return stat_item_warning(s_template_import_data.stats[p].criteria[i]);
                 }
                 case IFTS_TEMPLATE_STAGES: {
                     int p = s_template_import_parent_index;

@@ -5748,6 +5748,7 @@ bool tracker_new(Tracker **tracker, AppSettings *settings) {
     t->hermes_wants_ipc_flush = false;
     t->hermes_coop_stat_cache = new std::unordered_map<std::string, int>();
     t->calc_player_store = new CalcPlayerStore();
+    t->hermes_live_stats = new std::unordered_map<std::string, double>();
     t->hermes_adv_file_mtime_ms = 0;
     t->hermes_adv_mtime_by_uuid = new std::unordered_map<std::string, uint64_t>();
 
@@ -16201,6 +16202,15 @@ void tracker_reinit_template(Tracker *t, AppSettings *settings) {
     settings_prune_compact_stack_items(settings, t->template_data);
 }
 
+bool tracker_hermes_live_stat(const Tracker *t, const char *root_name, double *value) {
+    const auto *live = t ? static_cast<const std::unordered_map<std::string, double> *>(t->hermes_live_stats) : nullptr;
+    if (!live || !root_name) return false;
+    auto it = live->find(root_name);
+    if (it == live->end()) return false;
+    *value = it->second;
+    return true;
+}
+
 void tracker_refresh_hermes_log(Tracker *t, const AppSettings *settings) {
     if (!t || !settings) return;
 
@@ -16227,6 +16237,7 @@ void tracker_refresh_hermes_log(Tracker *t, const AppSettings *settings) {
     t->hermes_log_path[0] = '\0';
     t->hermes_file_offset = 0;
     t->hermes_active = false;
+    if (auto *live = static_cast<std::unordered_map<std::string, double> *>(t->hermes_live_stats)) live->clear();
 
     char hermes_log_path[MAX_PATH_LENGTH];
     snprintf(hermes_log_path, sizeof(hermes_log_path),
@@ -16368,6 +16379,20 @@ static bool hermes_parse_stat_key(const char *hermes_key,
     return true;
 }
 
+
+// Remembers a stat event from the local player under the template's spelling of the stat.
+static void hermes_store_live_stat(Tracker *t, const cJSON *data) {
+    auto *live = static_cast<std::unordered_map<std::string, double> *>(t->hermes_live_stats);
+    cJSON *stat_key_json = cJSON_GetObjectItem(data, "stat");
+    cJSON *value_json = cJSON_GetObjectItem(data, "value");
+    if (!live || !cJSON_IsString(stat_key_json) || !cJSON_IsNumber(value_json)) return;
+    char h_cat[192], h_item[192];
+    if (hermes_parse_stat_key(stat_key_json->valuestring, h_cat, h_item, sizeof(h_cat))) {
+        (*live)[std::string(h_cat) + "/" + h_item] = value_json->valuedouble;
+    } else {
+        (*live)[stat_key_json->valuestring] = value_json->valuedouble;
+    }
+}
 
 // Whether a multi-stage stat stage tracks the stat a Hermes event just reported. Modern templates
 // spell the stat "category/item" and are matched against the event's already-split halves; mid-era
@@ -17442,6 +17467,12 @@ static bool hermes_process_decrypted_line(
         }
     }
 
+    if (strcmp(type, "stat") == 0 &&
+        (!is_coop_host || (event_player_uuid && settings->local_player.uuid[0] != '\0' &&
+                           strcasecmp(event_player_uuid, settings->local_player.uuid) == 0))) {
+        hermes_store_live_stat(t, data);
+    }
+
     if (is_coop_host && have_snapshots &&
         (strcmp(type, "stat") == 0 || strcmp(type, "advancement") == 0)) {
         // Per-player isolation path: update the source player's (or ghost's)
@@ -18346,6 +18377,8 @@ void tracker_free(Tracker **tracker, AppSettings *settings) {
         }
         delete static_cast<CalcPlayerStore *>(t->calc_player_store);
         t->calc_player_store = nullptr;
+        delete static_cast<std::unordered_map<std::string, double> *>(t->hermes_live_stats);
+        t->hermes_live_stats = nullptr;
 
         // Free Hermes per-player advancement-file mtime cache
         if (t->hermes_adv_mtime_by_uuid) {
