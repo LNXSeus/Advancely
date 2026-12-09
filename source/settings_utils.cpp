@@ -1114,6 +1114,7 @@ void settings_set_defaults(AppSettings *settings) {
     settings->compact_panel_align = DEFAULT_COMPACT_PANEL_ALIGN;
     settings->compact_panel_text_align = DEFAULT_COMPACT_PANEL_TEXT_ALIGN;
     settings->compact_panel_goal_icon = DEFAULT_COMPACT_PANEL_GOAL_ICON;
+    settings->compact_use_overlay_names = DEFAULT_COMPACT_USE_OVERLAY_NAMES;
     strncpy(settings->compact_label_font_name, DEFAULT_COMPACT_LABEL_FONT,
             sizeof(settings->compact_label_font_name) - 1);
     settings->compact_label_font_name[sizeof(settings->compact_label_font_name) - 1] = '\0';
@@ -2261,6 +2262,14 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
             defaults_were_used = true;
         }
 
+        const cJSON *compact_overlay_names = cJSON_GetObjectItem(visual_settings, "compact_use_overlay_names");
+        if (compact_overlay_names && cJSON_IsBool(compact_overlay_names)) {
+            settings->compact_use_overlay_names = cJSON_IsTrue(compact_overlay_names);
+        } else {
+            settings->compact_use_overlay_names = DEFAULT_COMPACT_USE_OVERLAY_NAMES;
+            defaults_were_used = true;
+        }
+
         const cJSON *compact_label_font = cJSON_GetObjectItem(visual_settings, "compact_label_font_name");
         if (compact_label_font && cJSON_IsString(compact_label_font)) {
             strncpy(settings->compact_label_font_name, compact_label_font->valuestring,
@@ -3219,6 +3228,7 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
         settings->compact_panel_align = DEFAULT_COMPACT_PANEL_ALIGN;
         settings->compact_panel_text_align = DEFAULT_COMPACT_PANEL_TEXT_ALIGN;
         settings->compact_panel_goal_icon = DEFAULT_COMPACT_PANEL_GOAL_ICON;
+        settings->compact_use_overlay_names = DEFAULT_COMPACT_USE_OVERLAY_NAMES;
         strncpy(settings->compact_label_font_name, DEFAULT_COMPACT_LABEL_FONT,
                 sizeof(settings->compact_label_font_name) - 1);
         settings->compact_label_font_name[sizeof(settings->compact_label_font_name) - 1] = '\0';
@@ -4044,6 +4054,9 @@ static void settings_fill_json(cJSON *root, const AppSettings *settings, const T
         cJSON_DeleteItemFromObject(visuals_obj, "compact_panel_goal_icon");
         cJSON_AddItemToObject(visuals_obj, "compact_panel_goal_icon",
                               cJSON_CreateBool(settings->compact_panel_goal_icon));
+        cJSON_DeleteItemFromObject(visuals_obj, "compact_use_overlay_names");
+        cJSON_AddItemToObject(visuals_obj, "compact_use_overlay_names",
+                              cJSON_CreateBool(settings->compact_use_overlay_names));
         cJSON_DeleteItemFromObject(visuals_obj, "compact_label_font_name");
         cJSON_AddItemToObject(visuals_obj, "compact_label_font_name",
                               cJSON_CreateString(settings->compact_label_font_name));

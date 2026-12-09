@@ -770,6 +770,7 @@ static bool are_settings_different(const AppSettings *a, const AppSettings *b) {
         a->compact_panel_align != b->compact_panel_align ||
         a->compact_panel_text_align != b->compact_panel_text_align ||
         a->compact_panel_goal_icon != b->compact_panel_goal_icon ||
+        a->compact_use_overlay_names != b->compact_use_overlay_names ||
         strcmp(a->compact_label_font_name, b->compact_label_font_name) != 0 ||
         strcmp(a->compact_count_font_name, b->compact_count_font_name) != 0 ||
         strcmp(a->compact_stack_font_name, b->compact_stack_font_name) != 0 ||
@@ -1040,6 +1041,7 @@ static bool overlay_settings_different(const AppSettings *a, const AppSettings *
             a->compact_panel_align != b->compact_panel_align ||
             a->compact_panel_text_align != b->compact_panel_text_align ||
             a->compact_panel_goal_icon != b->compact_panel_goal_icon ||
+            a->compact_use_overlay_names != b->compact_use_overlay_names ||
             strcmp(a->compact_label_font_name, b->compact_label_font_name) != 0 ||
             strcmp(a->compact_count_font_name, b->compact_count_font_name) != 0 ||
             strcmp(a->compact_stack_font_name, b->compact_stack_font_name) != 0 ||
@@ -4708,6 +4710,17 @@ settings_tooltip(tooltip_buffer); \
                     ImGui::Separator();
                     ImGui::Spacing();
                     ImGui::Text("Compact Mode Settings");
+
+                    ImGui::Checkbox("Use Overlay Names", &temp_settings.compact_use_overlay_names);
+                    if (settings_tooltip_wanted()) {
+                        char compact_overlay_names_tooltip_buffer[384];
+                        snprintf(compact_overlay_names_tooltip_buffer, sizeof(compact_overlay_names_tooltip_buffer),
+                                 "Shows the overlay names a template gives its goals, in the panel and\n"
+                                 "the stack. When off, Compact mode shows the tracker's display names.\n"
+                                 "Goals without an overlay name always show their display name.\n"
+                                 "Default: %s", DEFAULT_COMPACT_USE_OVERLAY_NAMES ? "On" : "Off");
+                        settings_tooltip(compact_overlay_names_tooltip_buffer);
+                    }
 
                     // Row-1 icon strip above the panel. Listed first to mirror the on-screen order
                     // (icons, then panel, then stack). Alignment follows the panel alignment below;

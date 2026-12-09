@@ -344,6 +344,15 @@ size_t serialize_template_data(TemplateData *td, char *buffer) {
         }
     }
 
+    // 8. The overlay name pool the goals' overlay_name pointers point into. merge_coop_progress
+    // stops reading before it, so co-op snapshots carry it along without using it.
+    memcpy(head, &td->overlay_name_pool_size, sizeof(size_t));
+    head += sizeof(size_t);
+    if (td->overlay_name_pool_size > 0 && td->overlay_name_pool) {
+        memcpy(head, td->overlay_name_pool, td->overlay_name_pool_size);
+        head += td->overlay_name_pool_size;
+    }
+
     return head - buffer; // Return the total size of the serialized data.
 }
 
@@ -377,6 +386,10 @@ static void deserialize_template_data(char *buffer, TemplateData *target_td) {
     // Same for the run completion rule's goal list; the overlay only needs the settled counts and label.
     target_td->run_completion.goal_refs = nullptr;
     target_td->run_completion.goal_ref_count = 0;
+    // Still the tracker's address: kept to rebase the overlay_name pointers once the pool is read.
+    const char *tracker_pool = target_td->overlay_name_pool;
+    target_td->overlay_name_pool = nullptr;
+    target_td->overlay_name_pool_size = 0;
 
     // 3. Read advancements and their criteria.
     for (int i = 0; i < target_td->advancement_count; i++) {
@@ -456,6 +469,47 @@ static void deserialize_template_data(char *buffer, TemplateData *target_td) {
             head += sizeof(CounterLinkedGoal);
         }
     }
+
+    // 9. The overlay name pool. Each goal's overlay_name still holds the tracker's address, which
+    // becomes the same offset into this copy; anything outside the pool is dropped.
+    size_t pool_size = 0;
+    memcpy(&pool_size, head, sizeof(size_t));
+    head += sizeof(size_t);
+    if (pool_size > 0) {
+        target_td->overlay_name_pool = (char *) malloc(pool_size);
+        if (target_td->overlay_name_pool) {
+            memcpy(target_td->overlay_name_pool, head, pool_size);
+            target_td->overlay_name_pool[pool_size - 1] = '\0';
+            target_td->overlay_name_pool_size = pool_size;
+        }
+    }
+    auto rebase = [&](const char *&name) {
+        if (!name) return;
+        uintptr_t offset = (uintptr_t) name - (uintptr_t) tracker_pool;
+        if (!target_td->overlay_name_pool || !tracker_pool || (uintptr_t) name < (uintptr_t) tracker_pool ||
+            offset >= target_td->overlay_name_pool_size)
+            name = nullptr;
+        else
+            name = target_td->overlay_name_pool + offset;
+    };
+    for (int i = 0; i < target_td->advancement_count; i++) {
+        rebase(target_td->advancements[i]->overlay_name);
+        for (int j = 0; j < target_td->advancements[i]->criteria_count; j++)
+            rebase(target_td->advancements[i]->criteria[j]->overlay_name);
+    }
+    for (int i = 0; i < target_td->stat_count; i++) {
+        rebase(target_td->stats[i]->overlay_name);
+        for (int j = 0; j < target_td->stats[i]->criteria_count; j++)
+            rebase(target_td->stats[i]->criteria[j]->overlay_name);
+    }
+    for (int i = 0; i < target_td->multi_stage_goal_count; i++) {
+        rebase(target_td->multi_stage_goals[i]->overlay_name);
+        for (int j = 0; j < target_td->multi_stage_goals[i]->stage_count; j++)
+            rebase(target_td->multi_stage_goals[i]->stages[j]->overlay_name);
+    }
+    for (int i = 0; i < target_td->unlock_count; i++) rebase(target_td->unlocks[i]->overlay_name);
+    for (int i = 0; i < target_td->custom_goal_count; i++) rebase(target_td->custom_goals[i]->overlay_name);
+    for (int i = 0; i < target_td->counter_goal_count; i++) rebase(target_td->counter_goals[i]->overlay_name);
 }
 
 
@@ -741,6 +795,7 @@ static void free_deserialized_data(TemplateData *td) {
         }
         free(td->counter_goals);
     }
+    free(td->overlay_name_pool);
 
     // Set pointers to nullptr after freeing to prevent double-freeing
     memset(td, 0, sizeof(TemplateData));

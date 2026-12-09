@@ -182,8 +182,10 @@ struct EditorLanguageText {
     // stats are blanked that way on purpose) and has to come back out as "", not vanish.
     bool has_display_name = false;
     bool has_description = false;
+    bool has_overlay_name = false;
     std::string display_name;
     std::string description;
+    std::string overlay_name;
 };
 
 // Shared and treated as immutable, so the hundreds of whole-template snapshots the undo history
@@ -229,8 +231,9 @@ static void tc_optional_flag_underscore_checkbox(const char *label, bool *add_un
 // language has no such key; a pointer to an empty string means it has the key and it is blank.
 // Copy-on-write: an entry shared with an undo snapshot is cloned rather than edited in place.
 static void tc_set_language_text(EditorLanguageTextRef &slot, const std::string &lang_flag,
-                                 const std::string *display_name, const std::string *description) {
-    if (!display_name && !description) return;
+                                 const std::string *display_name, const std::string *description,
+                                 const std::string *overlay_name) {
+    if (!display_name && !description && !overlay_name) return;
     auto edited = slot
                       ? std::make_shared<std::vector<EditorLanguageText> >(*slot)
                       : std::make_shared<std::vector<EditorLanguageText> >();
@@ -250,6 +253,8 @@ static void tc_set_language_text(EditorLanguageTextRef &slot, const std::string 
     entry->display_name = display_name ? *display_name : std::string();
     entry->has_description = description != nullptr;
     entry->description = description ? *description : std::string();
+    entry->has_overlay_name = overlay_name != nullptr;
+    entry->overlay_name = overlay_name ? *overlay_name : std::string();
     slot = edited;
 }
 
@@ -263,6 +268,8 @@ static bool tc_language_text_different(const EditorLanguageTextRef &a, const Edi
         if ((*a)[i].has_description != (*b)[i].has_description) return true;
         if ((*a)[i].display_name != (*b)[i].display_name) return true;
         if ((*a)[i].description != (*b)[i].description) return true;
+        if ((*a)[i].has_overlay_name != (*b)[i].has_overlay_name) return true;
+        if ((*a)[i].overlay_name != (*b)[i].overlay_name) return true;
     }
     return false;
 }
@@ -293,6 +300,8 @@ struct EditorTrackableItem {
     // std::string, not a fixed buffer: an undo step snapshots the whole template, and an empty
     // description has to cost nothing in a template holding thousands of goals.
     std::string description;
+    // Optional text the overlay shows instead of the display name, from the lang key plus ".overlay".
+    std::string overlay_name;
 
     // What the template's OTHER language files say about this goal (see EditorLanguageText).
     EditorLanguageTextRef language_text;
@@ -334,6 +343,8 @@ struct EditorTrackableCategory {
     // std::string, not a fixed buffer: an undo step snapshots the whole template, and an empty
     // description has to cost nothing in a template holding thousands of goals.
     std::string description;
+    // Optional text the overlay shows instead of the display name, from the lang key plus ".overlay".
+    std::string overlay_name;
 
     // What the template's OTHER language files say about this goal (see EditorLanguageText).
     EditorLanguageTextRef language_text;
@@ -385,6 +396,8 @@ struct EditorSubGoal {
     // std::string, not a fixed buffer: an undo step snapshots the whole template, and an empty
     // description has to cost nothing in a template holding thousands of goals.
     std::string description;
+    // Optional text the overlay shows instead of the display name, from the lang key plus ".overlay".
+    std::string overlay_name;
 
     // What the template's OTHER language files say about this goal (see EditorLanguageText).
     EditorLanguageTextRef language_text;
@@ -405,6 +418,8 @@ struct EditorMultiStageGoal {
     // std::string, not a fixed buffer: an undo step snapshots the whole template, and an empty
     // description has to cost nothing in a template holding thousands of goals.
     std::string description;
+    // Optional text the overlay shows instead of the display name, from the lang key plus ".overlay".
+    std::string overlay_name;
 
     // What the template's OTHER language files say about this goal (see EditorLanguageText).
     EditorLanguageTextRef language_text;
@@ -428,6 +443,8 @@ struct EditorCounterGoal {
     // std::string, not a fixed buffer: an undo step snapshots the whole template, and an empty
     // description has to cost nothing in a template holding thousands of goals.
     std::string description;
+    // Optional text the overlay shows instead of the display name, from the lang key plus ".overlay".
+    std::string overlay_name;
 
     // What the template's OTHER language files say about this goal (see EditorLanguageText).
     EditorLanguageTextRef language_text;
@@ -746,6 +763,31 @@ static bool draw_editor_description_box(const char *id, std::string &description
     }
 
     ImGui::PopID();
+    return changed;
+}
+
+// The optional Overlay Name field below a Display Name. Returns true on the frames the text changed.
+static bool draw_editor_overlay_name_field(const char *id, std::string &overlay_name) {
+    char buffer[192];
+    strncpy(buffer, overlay_name.c_str(), sizeof(buffer) - 1);
+    buffer[sizeof(buffer) - 1] = '\0';
+    char label[64];
+    snprintf(label, sizeof(label), "Overlay Name##%s", id);
+    bool changed = false;
+    if (ImGui::InputTextWithHint(label, "Same as Display Name", buffer, sizeof(buffer)) && overlay_name != buffer) {
+        overlay_name = buffer;
+        changed = true;
+    }
+    if (ImGui::IsItemHovered()) {
+        char overlay_name_tooltip_buffer[512];
+        snprintf(overlay_name_tooltip_buffer, sizeof(overlay_name_tooltip_buffer),
+                 "Optional text the overlay shows instead of the display name, e.g. a longer name\n"
+                 "that line wrapping can break into two lines, while the tracker keeps the short one.\n"
+                 "Left empty, the overlay shows the display name.\n"
+                 "Compact mode only uses it while 'Use Overlay Names' is on.\n"
+                 "Stored in the language file, so it can be translated.");
+        ImGui::SetTooltip("%s", overlay_name_tooltip_buffer);
+    }
     return changed;
 }
 
@@ -1214,6 +1256,17 @@ static void load_editor_lang_description(cJSON *lang_json, const char *display_k
     if (cJSON_IsString(entry) && entry->valuestring) out = entry->valuestring;
 }
 
+// Reads a goal's overlay name back out of the lang file, from its lang key plus ".overlay". Missing
+// and empty both mean the overlay shows the display name.
+static void load_editor_lang_overlay(cJSON *lang_json, const char *base_key, std::string &out) {
+    out.clear();
+    if (!lang_json || !base_key) return;
+    char overlay_key[576];
+    snprintf(overlay_key, sizeof(overlay_key), "%s.overlay", base_key);
+    cJSON *entry = cJSON_GetObjectItem(lang_json, overlay_key);
+    if (cJSON_IsString(entry) && entry->valuestring) out = entry->valuestring;
+}
+
 // Helper to compare two linked goal vectors
 static bool are_linked_goals_different(const std::vector<EditorCounterLinkedGoal> &a,
                                        const std::vector<EditorCounterLinkedGoal> &b) {
@@ -1262,6 +1315,7 @@ static bool are_editor_items_different(const EditorTrackableItem &a, const Edito
            are_manual_positions_different(a.text_pos, b.text_pos, ignore_synced_layout) ||
            strcmp(a.group, b.group) != 0 ||
            a.description != b.description ||
+           a.overlay_name != b.overlay_name ||
            tc_language_text_different(a.language_text, b.language_text);
 }
 
@@ -1285,6 +1339,7 @@ static bool are_editor_categories_different(const EditorTrackableCategory &a, co
         are_manual_positions_different(a.text_pos, b.text_pos, ignore_synced_layout) ||
         are_manual_positions_different(a.progress_pos, b.progress_pos, ignore_synced_layout) ||
         a.description != b.description ||
+        a.overlay_name != b.overlay_name ||
         tc_language_text_different(a.language_text, b.language_text) ||
         a.criteria.size() != b.criteria.size()) {
         return true;
@@ -1319,6 +1374,7 @@ static bool are_editor_sub_goals_different(const EditorSubGoal &a, const EditorS
            strcmp(a.mirror_target.parent_root, b.mirror_target.parent_root) != 0 ||
            a.mirror_target.type != b.mirror_target.type ||
            a.description != b.description ||
+           a.overlay_name != b.overlay_name ||
            tc_language_text_different(a.language_text, b.language_text) ||
            are_linked_goals_different(a.linked_goals, b.linked_goals);
 }
@@ -1336,6 +1392,7 @@ static bool are_editor_multi_stage_goals_different(const EditorMultiStageGoal &a
         are_manual_positions_different(a.text_pos, b.text_pos, ignore_synced_layout) ||
         are_manual_positions_different(a.progress_pos, b.progress_pos, ignore_synced_layout) ||
         a.description != b.description ||
+        a.overlay_name != b.overlay_name ||
         tc_language_text_different(a.language_text, b.language_text) ||
         a.stages.size() != b.stages.size()) {
         return true;
@@ -1361,6 +1418,7 @@ static bool are_editor_counter_goals_different(const EditorCounterGoal &a, const
         are_manual_positions_different(a.text_pos, b.text_pos, ignore_synced_layout) ||
         are_manual_positions_different(a.progress_pos, b.progress_pos, ignore_synced_layout) ||
         a.description != b.description ||
+        a.overlay_name != b.overlay_name ||
         tc_language_text_different(a.language_text, b.language_text) ||
         a.linked_goals.size() != b.linked_goals.size()) {
         return true;
@@ -2355,6 +2413,7 @@ static void parse_editor_trackable_items(cJSON *json_array, std::vector<EditorTr
             new_item.display_name[sizeof(new_item.display_name) - 1] = '\0';
         }
         load_editor_lang_description(lang_json, lang_key, new_item.description);
+        load_editor_lang_overlay(lang_json, lang_key, new_item.overlay_name);
 
         // Parse manual positions
         parse_editor_manual_pos(item_json, "icon_pos", &new_item.icon_pos);
@@ -2423,6 +2482,7 @@ static void parse_editor_trackable_categories(cJSON *json_object,
             new_cat.display_name[sizeof(new_cat.display_name) - 1] = '\0';
         }
         load_editor_lang_description(lang_json, lang_key, new_cat.description);
+        load_editor_lang_overlay(lang_json, lang_key, new_cat.overlay_name);
 
 
         // Parse the nested criteria using existing helper function
@@ -2462,6 +2522,7 @@ static void parse_editor_trackable_categories(cJSON *json_object,
                     strncpy(new_crit.display_name, new_crit.root_name, sizeof(new_crit.display_name) - 1);
                     new_crit.display_name[sizeof(new_crit.display_name) - 1] = '\0';
                 }
+                load_editor_lang_overlay(lang_json, crit_lang_key, new_crit.overlay_name);
 
                 // Parse manual positions for the criteria
                 parse_editor_manual_pos(criterion_json, "icon_pos", &new_crit.icon_pos);
@@ -2598,6 +2659,7 @@ static void parse_editor_stats(cJSON *json_object, std::vector<EditorTrackableCa
             new_cat.display_name[sizeof(new_cat.display_name) - 1] = '\0';
         }
         load_editor_lang_description(lang_json, cat_lang_key, new_cat.description);
+        load_editor_lang_overlay(lang_json, cat_lang_key, new_cat.overlay_name);
 
 
         cJSON *criteria_object = cJSON_GetObjectItem(category_json, "criteria");
@@ -2633,6 +2695,7 @@ static void parse_editor_stats(cJSON *json_object, std::vector<EditorTrackableCa
                     strncpy(new_crit.display_name, new_crit.root_name, sizeof(new_crit.display_name) - 1);
                     new_crit.display_name[sizeof(new_crit.display_name) - 1] = '\0';
                 }
+                load_editor_lang_overlay(lang_json, crit_lang_key, new_crit.overlay_name);
 
                 // Parse manual positions for the criteria
                 parse_editor_manual_pos(criterion_json, "icon_pos", &new_crit.icon_pos);
@@ -2727,6 +2790,9 @@ static void parse_editor_multi_stage_goals(cJSON *json_array, std::vector<Editor
             if (cJSON_IsString(goal_desc_entry) && goal_desc_entry->valuestring) {
                 new_goal.description = goal_desc_entry->valuestring;
             }
+            char goal_base_key[256];
+            snprintf(goal_base_key, sizeof(goal_base_key), "multi_stage_goal.%s", new_goal.root_name);
+            load_editor_lang_overlay(lang_json, goal_base_key, new_goal.overlay_name);
         }
 
         cJSON *stages_array = cJSON_GetObjectItem(goal_json, "stages");
@@ -2777,6 +2843,7 @@ static void parse_editor_multi_stage_goals(cJSON *json_array, std::vector<Editor
                     new_stage.display_text[sizeof(new_stage.display_text) - 1] = '\0';
                 }
                 load_editor_lang_description(lang_json, stage_lang_key, new_stage.description);
+                load_editor_lang_overlay(lang_json, stage_lang_key, new_stage.overlay_name);
                 char group_lang_key[600];
                 snprintf(group_lang_key, sizeof(group_lang_key), "%s.group", stage_lang_key);
                 cJSON *group_lang_entry = cJSON_GetObjectItem(lang_json, group_lang_key);
@@ -2878,6 +2945,7 @@ static void parse_editor_counter_goals(cJSON *json_array, std::vector<EditorCoun
             strncpy(goal.display_name, goal.root_name, sizeof(goal.display_name) - 1);
         }
         load_editor_lang_description(lang_json, lang_key, goal.description);
+        load_editor_lang_overlay(lang_json, lang_key, goal.overlay_name);
 
         // Parse linked goals
         cJSON *linked_json = cJSON_GetObjectItem(goal_json, "linked_goals");
@@ -3118,8 +3186,9 @@ static void apply_layout_to_editor(EditorTemplate &ed, cJSON *layout_json) {
 // on renamed goals in the first place.
 //
 // The visitor is handed the goal's display key, its description key (empty when that kind of goal
-// has no description), the text the active language shows, the description the active language
-// shows (null when it has none), and the goal's other-language slot.
+// has no description), its overlay name key (empty when it has no overlay name), the text the active
+// language shows, the description and overlay name the active language shows (null when that kind
+// of goal has none), and the goal's other-language slot.
 template<typename TemplateRef, typename Fn>
 static void tc_for_each_lang_entry(TemplateRef &editor_data, Fn &&visit) {
     // 1. Advancements (Parent then Criteria)
@@ -3131,15 +3200,19 @@ static void tc_for_each_lang_entry(TemplateRef &editor_data, Fn &&visit) {
         char *p = temp_root_name;
         while ((p = strpbrk(p, ":/")) != nullptr) *p = '.';
         snprintf(cat_lang_key, sizeof(cat_lang_key), "advancement.%s", temp_root_name);
-        char cat_desc_key[576];
+        char cat_desc_key[576], cat_overlay_key[576];
         snprintf(cat_desc_key, sizeof(cat_desc_key), "%s.desc", cat_lang_key);
-        visit(cat_lang_key, cat_desc_key, cat.display_name, &cat.description, cat.language_text);
+        snprintf(cat_overlay_key, sizeof(cat_overlay_key), "%s.overlay", cat_lang_key);
+        visit(cat_lang_key, cat_desc_key, cat_overlay_key, cat.display_name, &cat.description, &cat.overlay_name,
+              cat.language_text);
 
         for (auto &crit: cat.criteria) {
-            char crit_lang_key[512];
+            char crit_lang_key[512], crit_overlay_key[576];
             snprintf(crit_lang_key, sizeof(crit_lang_key), "%s.criteria.%s", cat_lang_key, crit.root_name);
+            snprintf(crit_overlay_key, sizeof(crit_overlay_key), "%s.overlay", crit_lang_key);
             // Criteria have no descriptions of their own.
-            visit(crit_lang_key, "", crit.display_name, nullptr, crit.language_text);
+            visit(crit_lang_key, "", crit_overlay_key, crit.display_name, nullptr, &crit.overlay_name,
+                  crit.language_text);
         }
     }
 
@@ -3147,14 +3220,18 @@ static void tc_for_each_lang_entry(TemplateRef &editor_data, Fn &&visit) {
     for (auto &cat: editor_data.stats) {
         char cat_lang_key[256];
         snprintf(cat_lang_key, sizeof(cat_lang_key), "stat.%s", cat.root_name);
-        char cat_desc_key[576];
+        char cat_desc_key[576], cat_overlay_key[576];
         snprintf(cat_desc_key, sizeof(cat_desc_key), "%s.desc", cat_lang_key);
-        visit(cat_lang_key, cat_desc_key, cat.display_name, &cat.description, cat.language_text);
+        snprintf(cat_overlay_key, sizeof(cat_overlay_key), "%s.overlay", cat_lang_key);
+        visit(cat_lang_key, cat_desc_key, cat_overlay_key, cat.display_name, &cat.description, &cat.overlay_name,
+              cat.language_text);
         if (!cat.is_simple_stat) {
             for (auto &crit: cat.criteria) {
-                char crit_lang_key[512];
+                char crit_lang_key[512], crit_overlay_key[576];
                 snprintf(crit_lang_key, sizeof(crit_lang_key), "%s.criteria.%s", cat_lang_key, crit.root_name);
-                visit(crit_lang_key, "", crit.display_name, nullptr, crit.language_text);
+                snprintf(crit_overlay_key, sizeof(crit_overlay_key), "%s.overlay", crit_lang_key);
+                visit(crit_lang_key, "", crit_overlay_key, crit.display_name, nullptr, &crit.overlay_name,
+                      crit.language_text);
             }
         }
     }
@@ -3163,40 +3240,49 @@ static void tc_for_each_lang_entry(TemplateRef &editor_data, Fn &&visit) {
     for (auto &item: editor_data.unlocks) {
         char lang_key[256];
         snprintf(lang_key, sizeof(lang_key), "unlock.%s", item.root_name);
-        char desc_key[576];
+        char desc_key[576], overlay_key[576];
         snprintf(desc_key, sizeof(desc_key), "%s.desc", lang_key);
-        visit(lang_key, desc_key, item.display_name, &item.description, item.language_text);
+        snprintf(overlay_key, sizeof(overlay_key), "%s.overlay", lang_key);
+        visit(lang_key, desc_key, overlay_key, item.display_name, &item.description, &item.overlay_name,
+              item.language_text);
     }
 
     // 4. Custom Goals
     for (auto &item: editor_data.custom_goals) {
         char lang_key[256];
         snprintf(lang_key, sizeof(lang_key), "custom.%s", item.root_name);
-        char desc_key[576];
+        char desc_key[576], overlay_key[576];
         snprintf(desc_key, sizeof(desc_key), "%s.desc", lang_key);
-        visit(lang_key, desc_key, item.display_name, &item.description, item.language_text);
+        snprintf(overlay_key, sizeof(overlay_key), "%s.overlay", lang_key);
+        visit(lang_key, desc_key, overlay_key, item.display_name, &item.description, &item.overlay_name,
+              item.language_text);
     }
 
     // 5. Multi-Stage Goals (Parent then Stages)
     for (auto &goal: editor_data.multi_stage_goals) {
         char goal_lang_key[256];
         snprintf(goal_lang_key, sizeof(goal_lang_key), "multi_stage_goal.%s.display_name", goal.root_name);
-        // The goal's own description hangs off the root, not off the ".display_name" its title uses.
-        char goal_desc_key[256];
+        // The goal's own description and overlay name hang off the root, not off the ".display_name"
+        // its title uses.
+        char goal_desc_key[256], goal_overlay_key[256];
         snprintf(goal_desc_key, sizeof(goal_desc_key), "multi_stage_goal.%s.desc", goal.root_name);
-        visit(goal_lang_key, goal_desc_key, goal.display_name, &goal.description, goal.language_text);
+        snprintf(goal_overlay_key, sizeof(goal_overlay_key), "multi_stage_goal.%s.overlay", goal.root_name);
+        visit(goal_lang_key, goal_desc_key, goal_overlay_key, goal.display_name, &goal.description,
+              &goal.overlay_name, goal.language_text);
         for (size_t j = 0; j < goal.stages.size(); j++) {
             auto &stage = goal.stages[j];
             char stage_lang_key[512];
             snprintf(stage_lang_key, sizeof(stage_lang_key), "multi_stage_goal.%s.stage.%s", goal.root_name,
                      stage.stage_id);
-            char stage_desc_key[576];
+            char stage_desc_key[576], stage_overlay_key[576];
             snprintf(stage_desc_key, sizeof(stage_desc_key), "%s.desc", stage_lang_key);
-            visit(stage_lang_key, stage_desc_key, stage.display_text, &stage.description, stage.language_text);
+            snprintf(stage_overlay_key, sizeof(stage_overlay_key), "%s.overlay", stage_lang_key);
+            visit(stage_lang_key, stage_desc_key, stage_overlay_key, stage.display_text, &stage.description,
+                  &stage.overlay_name, stage.language_text);
             if (ms_editor_stage_group_start(goal.stages, j) == (int) j) {
                 char group_lang_key[576];
                 snprintf(group_lang_key, sizeof(group_lang_key), "%s.group", stage_lang_key);
-                visit(group_lang_key, "", stage.group_text, nullptr, stage.group_language_text);
+                visit(group_lang_key, "", "", stage.group_text, nullptr, nullptr, stage.group_language_text);
             }
         }
     }
@@ -3205,9 +3291,11 @@ static void tc_for_each_lang_entry(TemplateRef &editor_data, Fn &&visit) {
     for (auto &goal: editor_data.counter_goals) {
         char lang_key[256];
         snprintf(lang_key, sizeof(lang_key), "counter.%s", goal.root_name);
-        char desc_key[576];
+        char desc_key[576], overlay_key[576];
         snprintf(desc_key, sizeof(desc_key), "%s.desc", lang_key);
-        visit(lang_key, desc_key, goal.display_name, &goal.description, goal.language_text);
+        snprintf(overlay_key, sizeof(overlay_key), "%s.overlay", lang_key);
+        visit(lang_key, desc_key, overlay_key, goal.display_name, &goal.description, &goal.overlay_name,
+              goal.language_text);
     }
 
     // 7. Decorations (Text Headers only; lines and arrows carry no text)
@@ -3217,7 +3305,7 @@ static void tc_for_each_lang_entry(TemplateRef &editor_data, Fn &&visit) {
         snprintf(deco_lang_key, sizeof(deco_lang_key), "decoration.%s", deco.id);
         char deco_desc_key[576];
         snprintf(deco_desc_key, sizeof(deco_desc_key), "%s.desc", deco_lang_key);
-        visit(deco_lang_key, deco_desc_key, deco.display_text, &deco.description, deco.language_text);
+        visit(deco_lang_key, deco_desc_key, "", deco.display_text, &deco.description, nullptr, deco.language_text);
     }
 }
 
@@ -3227,10 +3315,11 @@ static void tc_for_each_lang_entry(TemplateRef &editor_data, Fn &&visit) {
 static std::set<std::string> tc_collect_lang_keys(const EditorTemplate &editor_data) {
     std::set<std::string> keys;
     tc_for_each_lang_entry(editor_data, [&](const char *display_key, const char *desc_key,
-                                            const char *, const std::string *,
-                                            const EditorLanguageTextRef &) {
+                                            const char *overlay_key, const char *, const std::string *,
+                                            const std::string *, const EditorLanguageTextRef &) {
         keys.insert(display_key);
         if (desc_key[0] != '\0') keys.insert(desc_key);
+        if (overlay_key[0] != '\0') keys.insert(overlay_key);
     });
     return keys;
 }
@@ -3271,12 +3360,14 @@ static void tc_load_other_language_text(const char *base_path_str, const Discove
         };
 
         tc_for_each_lang_entry(editor_data, [&](const char *display_key, const char *desc_key,
-                                                const char *, const std::string *,
-                                                EditorLanguageTextRef &slot) {
-            std::string name, desc;
+                                                const char *overlay_key, const char *, const std::string *,
+                                                const std::string *, EditorLanguageTextRef &slot) {
+            std::string name, desc, overlay;
             bool has_name = lookup(display_key, name);
             bool has_desc = lookup(desc_key, desc);
-            tc_set_language_text(slot, flag, has_name ? &name : nullptr, has_desc ? &desc : nullptr);
+            bool has_overlay = lookup(overlay_key, overlay);
+            tc_set_language_text(slot, flag, has_name ? &name : nullptr, has_desc ? &desc : nullptr,
+                                 has_overlay ? &overlay : nullptr);
         });
         cJSON_Delete(other);
     }
@@ -3922,13 +4013,17 @@ static cJSON *build_editor_lang_json(const EditorTemplate &editor_data,
     }
 
     tc_for_each_lang_entry(editor_data, [&](const char *display_key, const char *desc_key,
-                                            const char *display_text, const std::string *description,
+                                            const char *overlay_key, const char *display_text,
+                                            const std::string *description, const std::string *overlay_name,
                                             const EditorLanguageTextRef &language_text) {
         cJSON_AddStringToObject(lang_json, display_key, display_text);
         // Skipped when empty so a template nobody wrote descriptions for keeps the lang file it
         // always had.
         if (description && !description->empty()) {
             cJSON_AddStringToObject(lang_json, desc_key, description->c_str());
+        }
+        if (overlay_name && !overlay_name->empty()) {
+            cJSON_AddStringToObject(lang_json, overlay_key, overlay_name->c_str());
         }
         if (!out_other_languages || !language_text) return;
         for (const auto &entry: *language_text) {
@@ -3938,6 +4033,9 @@ static cJSON *build_editor_lang_json(const EditorTemplate &editor_data,
             // Descriptions follow the active file's rule: an empty one is left out.
             if (desc_key[0] != '\0' && entry.has_description && !entry.description.empty()) {
                 lang_writes.emplace_back(desc_key, entry.description);
+            }
+            if (overlay_key[0] != '\0' && entry.has_overlay_name && !entry.overlay_name.empty()) {
+                lang_writes.emplace_back(overlay_key, entry.overlay_name);
             }
         }
     });
@@ -5237,10 +5335,10 @@ static size_t tc_history_entry_bytes(const EditorTemplate &d) {
         for (const auto &category: v) {
             b += category.criteria.capacity() * sizeof(EditorTrackableItem);
             b += linked_bytes(category.linked_goals);
-            b += category.description.capacity();
+            b += category.description.capacity() + category.overlay_name.capacity();
             for (const auto &criterion: category.criteria) {
                 b += linked_bytes(criterion.linked_goals);
-                b += criterion.description.capacity();
+                b += criterion.description.capacity() + criterion.overlay_name.capacity();
                 b += criterion.ingredients.capacity() * sizeof(EditorCalcIngredient) + criterion.formula.capacity();
             }
         }
@@ -5250,7 +5348,7 @@ static size_t tc_history_entry_bytes(const EditorTemplate &d) {
         size_t b = v.capacity() * sizeof(EditorTrackableItem);
         for (const auto &item: v) {
             b += linked_bytes(item.linked_goals);
-            b += item.description.capacity();
+            b += item.description.capacity() + item.overlay_name.capacity();
         }
         return b;
     };
@@ -5261,16 +5359,16 @@ static size_t tc_history_entry_bytes(const EditorTemplate &d) {
     bytes += d.multi_stage_goals.capacity() * sizeof(EditorMultiStageGoal);
     for (const auto &goal: d.multi_stage_goals) {
         bytes += goal.stages.capacity() * sizeof(EditorSubGoal);
-        bytes += goal.description.capacity();
+        bytes += goal.description.capacity() + goal.overlay_name.capacity();
         for (const auto &stage: goal.stages) {
             bytes += linked_bytes(stage.linked_goals);
-            bytes += stage.description.capacity();
+            bytes += stage.description.capacity() + stage.overlay_name.capacity();
         }
     }
     bytes += d.counter_goals.capacity() * sizeof(EditorCounterGoal);
     for (const auto &goal: d.counter_goals) {
         bytes += linked_bytes(goal.linked_goals);
-        bytes += goal.description.capacity();
+        bytes += goal.description.capacity() + goal.overlay_name.capacity();
     }
     bytes += d.decorations.capacity() * sizeof(EditorDecorationElement);
     for (const auto &deco: d.decorations) {
@@ -12497,6 +12595,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "under the icon even if the name itself was moved.");
                             ImGui::SetTooltip("%s", display_name_tooltip_buffer);
                         }
+                        if (draw_editor_overlay_name_field("Adv", advancement.overlay_name)) {
+                            save_message_type = MSG_NONE;
+                        }
                         if (draw_editor_description_box("AdvDesc", advancement.description,
                                                         advancements_label_singular_lower)) {
                             save_message_type = MSG_NONE;
@@ -13503,6 +13604,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                 snprintf(display_name_tooltip_buffer, sizeof(display_name_tooltip_buffer),
                                          "The user-facing name for this criterion.");
                                 ImGui::SetTooltip("%s", display_name_tooltip_buffer);
+                            }
+                            if (draw_editor_overlay_name_field("Crit", criterion.overlay_name)) {
+                                save_message_type = MSG_NONE;
                             }
                             if (ImGui::InputText("Icon Path", criterion.icon_path, sizeof(criterion.icon_path))) {
                                 save_message_type = MSG_NONE;
@@ -15025,6 +15129,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "under the icon even if the name itself was moved.");
                             ImGui::SetTooltip("%s", display_name_tooltip_buffer);
                         }
+                        if (draw_editor_overlay_name_field("Stat", stat_cat.overlay_name)) {
+                            save_message_type = MSG_NONE;
+                        }
                         if (draw_editor_description_box("StatDesc", stat_cat.description, "stat")) {
                             save_message_type = MSG_NONE;
                         }
@@ -16109,6 +16216,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                              "Hiding the name in the manual layout does the same, placing it right next to the icon\n"
                                              "even if the name itself was moved.");
                                     ImGui::SetTooltip("%s", display_name_tooltip_buffer);
+                                }
+                                if (draw_editor_overlay_name_field("SubStat", crit.overlay_name)) {
+                                    save_message_type = MSG_NONE;
                                 }
                                 if (ImGui::InputText("Icon Path", crit.icon_path, sizeof(crit.icon_path))) {
                                     save_message_type = MSG_NONE;
@@ -17436,6 +17546,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "under the icon even if the name itself was moved.");
                             ImGui::SetTooltip("%s", display_name_tooltip_buffer);
                         }
+                        if (draw_editor_overlay_name_field("Unlock", unlock.overlay_name)) {
+                            save_message_type = MSG_NONE;
+                        }
                         if (draw_editor_description_box("UnlockDesc", unlock.description, "unlock")) {
                             save_message_type = MSG_NONE;
                         }
@@ -18391,6 +18504,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "Hiding the name in the manual layout does the same, placing it at the name's default spot\n"
                                      "under the icon even if the name itself was moved.");
                             ImGui::SetTooltip("%s", display_name_tooltip_buffer);
+                        }
+                        if (draw_editor_overlay_name_field("CustomGoal", goal.overlay_name)) {
+                            save_message_type = MSG_NONE;
                         }
                         if (draw_editor_description_box("CustomGoalDesc", goal.description, "custom goal")) {
                             save_message_type = MSG_NONE;
@@ -19758,6 +19874,10 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "under the icon even if the name itself was moved.");
                             ImGui::SetTooltip("%s", display_name_tooltip_buffer);
                         }
+                        if (draw_editor_overlay_name_field("MSGoal", goal.overlay_name)) {
+                            ms_goal_data_changed = true;
+                            save_message_type = MSG_NONE;
+                        }
                         if (draw_editor_description_box("MSGoalDesc", goal.description, "multi-stage goal",
                                                         "The tracker shows this whenever the current stage has no\n"
                                                         "description of its own. A stage's description takes priority.")) {
@@ -20377,6 +20497,10 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                          "The text that appears on the tracker/overlay for this stage.\n"
                                          "For the 'Final' stage, put something like 'Stages Done!'.");
                                 ImGui::SetTooltip("%s", tooltip_buffer);
+                            }
+                            if (draw_editor_overlay_name_field("MSStage", stage.overlay_name)) {
+                                ms_goal_data_changed = true;
+                                save_message_type = MSG_NONE;
                             }
                             if (draw_editor_description_box("MSStageDesc", stage.description, "stage")) {
                                 ms_goal_data_changed = true;
@@ -22290,6 +22414,9 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "Hiding the name in the manual layout does the same, placing it at the name's default spot\n"
                                      "under the icon even if the name itself was moved.");
                             ImGui::SetTooltip("%s", tooltip_buffer);
+                        }
+                        if (draw_editor_overlay_name_field("Counter", counter.overlay_name)) {
+                            save_message_type = MSG_NONE;
                         }
                         if (draw_editor_description_box("CounterDesc", counter.description, "counter")) {
                             save_message_type = MSG_NONE;
@@ -29304,12 +29431,29 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                             struct ImportTranslationTarget {
                                 std::string src_display_key;
                                 std::string src_desc_key;
+                                std::string src_overlay_key;
                                 EditorLanguageTextRef *slot;
                             };
                             std::vector<ImportTranslationTarget> targets;
+                            // The overlay name sits on the display key plus ".overlay", except for a
+                            // multi-stage goal's title (off its root, like its description). Group
+                            // texts and text headers have none.
+                            auto overlay_key_for = [](const std::string &display_key) -> std::string {
+                                static const std::string title_suffix = ".display_name";
+                                static const std::string group_suffix = ".group";
+                                auto ends_with = [](const std::string &str, const std::string &suffix) {
+                                    return str.size() >= suffix.size() &&
+                                           str.compare(str.size() - suffix.size(), suffix.size(), suffix) == 0;
+                                };
+                                if (display_key.rfind("decoration.", 0) == 0 || ends_with(display_key, group_suffix))
+                                    return std::string();
+                                if (ends_with(display_key, title_suffix))
+                                    return display_key.substr(0, display_key.size() - title_suffix.size()) + ".overlay";
+                                return display_key + ".overlay";
+                            };
                             auto add_target = [&](const std::string &display_key, const std::string &desc_key,
                                                   EditorLanguageTextRef *slot) {
-                                if (slot) targets.push_back({display_key, desc_key, slot});
+                                if (slot) targets.push_back({display_key, desc_key, overlay_key_for(display_key), slot});
                             };
                             // The imported goals went into their list a few lines above, so each one is
                             // found back by the id it was imported under, unique within that list.
@@ -29516,11 +29660,13 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     return true;
                                 };
                                 for (const auto &target: targets) {
-                                    std::string name, desc;
+                                    std::string name, desc, overlay;
                                     bool has_name = read_key(target.src_display_key, name);
                                     bool has_desc = read_key(target.src_desc_key, desc);
+                                    bool has_overlay = read_key(target.src_overlay_key, overlay);
                                     tc_set_language_text(*target.slot, L, has_name ? &name : nullptr,
-                                                         has_desc ? &desc : nullptr);
+                                                         has_desc ? &desc : nullptr,
+                                                         has_overlay ? &overlay : nullptr);
                                 }
                                 cJSON_Delete(src_lang);
                             }

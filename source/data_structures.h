@@ -282,6 +282,9 @@ struct CalcStat {
 struct TrackableItem {
     char root_name[192]; // The unique ID, e.g., "minecraft:husbandry/balanced_diet"
     char display_name[192]; // The user-facing name, e.g., "A Balanced Diet"
+    // Optional shorter or longer text for the overlay from the lang file's "<key>.overlay", or nullptr.
+    // Points into TemplateData::overlay_name_pool and is never freed on its own.
+    const char *overlay_name;
     char icon_path[256]; // Relative path to the icon, e.g., "items/apple.png"
 
     uint64_t icon_hash; // Cache for the image hash to prevent lag
@@ -376,6 +379,9 @@ inline bool item_progress_hidden(const TrackableItem *item) {
 struct TrackableCategory {
     char root_name[192];
     char display_name[192];
+    // Optional shorter or longer text for the overlay from the lang file's "<key>.overlay", or nullptr.
+    // Points into TemplateData::overlay_name_pool and is never freed on its own.
+    const char *overlay_name;
     char icon_path[256];
     SDL_Texture *texture; // Main icon texture for category/advancement
     AnimatedTexture *anim_texture; // To support .gif files
@@ -488,6 +494,9 @@ enum SubGoalType {
 struct SubGoal {
     char stage_id[64]; // Unique ID for every stage e.g., "0", "1", "final_stage"
     char display_text[192]; // e.g., "Awaiting thunder"
+    // Optional shorter or longer text for the overlay from the lang file's "<key>.overlay", or nullptr.
+    // Points into TemplateData::overlay_name_pool and is never freed on its own.
+    const char *overlay_name;
     SubGoalType type; // What kind of trigger to check for
     char parent_advancement[192]; // Used for "criterion" stage of multi-stage goal
     char root_name[192]; // The target, e.g., "minecraft:trident" or "minecraft:adventure/very_very_frightening"
@@ -590,6 +599,9 @@ inline void ms_stage_progress_suffix_widest(char *out, size_t out_size, const Su
 struct MultiStageGoal {
     char root_name[192]; // Unique ID for every multi-stage goal e.g., "ms_goal:getting_started"
     char display_name[192]; // The overall name, e.g., "Thunder advancements"
+    // Optional shorter or longer text for the overlay from the lang file's "<key>.overlay", or nullptr.
+    // Points into TemplateData::overlay_name_pool and is never freed on its own.
+    const char *overlay_name;
     char icon_path[256]; // The icon for the entire goal
     SDL_Texture *texture; // The loaded icon texture
     AnimatedTexture *anim_texture; // To support .gif files
@@ -677,6 +689,9 @@ inline const char *ms_stage_shown_text(const MultiStageGoal *goal, int j) {
 struct CounterGoal {
     char root_name[192]; // Unique ID, e.g., "counter:nether_progress"
     char display_name[192]; // The user-facing name
+    // Optional shorter or longer text for the overlay from the lang file's "<key>.overlay", or nullptr.
+    // Points into TemplateData::overlay_name_pool and is never freed on its own.
+    const char *overlay_name;
     char icon_path[256]; // Relative path to the icon
     SDL_Texture *texture; // The loaded icon texture
     AnimatedTexture *anim_texture; // To support .gif files
@@ -838,6 +853,10 @@ struct TemplateData {
 
     int decoration_count; // Number of decoration elements (text headers, lines, arrows)
     DecorationElement **decorations;
+
+    // Every goal's overlay_name text, NUL-separated in one allocation the goals point into.
+    char *overlay_name_pool;
+    size_t overlay_name_pool_size;
 
     // Overall Progress Metrics
     int total_criteria_count;

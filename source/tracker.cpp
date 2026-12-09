@@ -433,6 +433,100 @@ static void tracker_build_goal_descriptions(const TemplateData *td, cJSON *lang_
     }
 }
 
+// Reads every "<lang key>.overlay" text into one pool owned by the template and points the goals at
+// it. A missing or empty entry leaves the goal on its display name. The overlay process gets the
+// pool appended to the shared buffer and rebases the pointers onto its own copy.
+static void tracker_build_overlay_names(TemplateData *td, cJSON *lang_json) {
+    if (!td) return;
+    free(td->overlay_name_pool);
+    td->overlay_name_pool = nullptr;
+    td->overlay_name_pool_size = 0;
+    if (!lang_json) return;
+
+    std::vector<std::pair<const char **, std::string> > found;
+    char overlay_key[640];
+    auto read = [&](const char *lang_key, const char **target) {
+        *target = nullptr;
+        snprintf(overlay_key, sizeof(overlay_key), "%s.overlay", lang_key);
+        cJSON *entry = cJSON_GetObjectItem(lang_json, overlay_key);
+        if (cJSON_IsString(entry) && entry->valuestring && entry->valuestring[0] != '\0')
+            found.emplace_back(target, entry->valuestring);
+    };
+
+    char lang_key[512];
+    char crit_key[576];
+    auto read_category = [&](TrackableCategory *cat) {
+        read(lang_key, &cat->overlay_name);
+        for (int j = 0; j < cat->criteria_count; j++) {
+            TrackableItem *crit = cat->criteria ? cat->criteria[j] : nullptr;
+            if (!crit) continue;
+            snprintf(crit_key, sizeof(crit_key), "%s.criteria.%s", lang_key, crit->root_name);
+            read(crit_key, &crit->overlay_name);
+        }
+    };
+    for (int i = 0; i < td->advancement_count; i++) {
+        TrackableCategory *cat = td->advancements ? td->advancements[i] : nullptr;
+        if (!cat) continue;
+        char dotted_root[256];
+        tracker_advancement_lang_root(dotted_root, sizeof(dotted_root), cat->root_name);
+        snprintf(lang_key, sizeof(lang_key), "advancement.%s", dotted_root);
+        read_category(cat);
+    }
+    for (int i = 0; i < td->stat_count; i++) {
+        TrackableCategory *cat = td->stats ? td->stats[i] : nullptr;
+        if (!cat) continue;
+        snprintf(lang_key, sizeof(lang_key), "stat.%s", cat->root_name);
+        read_category(cat);
+    }
+    for (int i = 0; i < td->unlock_count; i++) {
+        TrackableItem *item = td->unlocks ? td->unlocks[i] : nullptr;
+        if (!item) continue;
+        snprintf(lang_key, sizeof(lang_key), "unlock.%s", item->root_name);
+        read(lang_key, &item->overlay_name);
+    }
+    for (int i = 0; i < td->custom_goal_count; i++) {
+        TrackableItem *item = td->custom_goals ? td->custom_goals[i] : nullptr;
+        if (!item) continue;
+        snprintf(lang_key, sizeof(lang_key), "custom.%s", item->root_name);
+        read(lang_key, &item->overlay_name);
+    }
+    for (int i = 0; i < td->counter_goal_count; i++) {
+        CounterGoal *goal = td->counter_goals ? td->counter_goals[i] : nullptr;
+        if (!goal) continue;
+        snprintf(lang_key, sizeof(lang_key), "counter.%s", goal->root_name);
+        read(lang_key, &goal->overlay_name);
+    }
+    for (int i = 0; i < td->multi_stage_goal_count; i++) {
+        MultiStageGoal *goal = td->multi_stage_goals ? td->multi_stage_goals[i] : nullptr;
+        if (!goal) continue;
+        snprintf(lang_key, sizeof(lang_key), "multi_stage_goal.%s", goal->root_name);
+        read(lang_key, &goal->overlay_name);
+        for (int j = 0; j < goal->stage_count; j++) {
+            SubGoal *stage = goal->stages ? goal->stages[j] : nullptr;
+            if (!stage) continue;
+            snprintf(lang_key, sizeof(lang_key), "multi_stage_goal.%s.stage.%s", goal->root_name, stage->stage_id);
+            read(lang_key, &stage->overlay_name);
+        }
+    }
+    if (found.empty()) return;
+
+    size_t total = 0;
+    for (const auto &f: found) total += f.second.size() + 1;
+    td->overlay_name_pool = (char *) malloc(total);
+    if (!td->overlay_name_pool) {
+        for (const auto &f: found) *f.first = nullptr;
+        return;
+    }
+    td->overlay_name_pool_size = total;
+    size_t at = 0;
+    for (const auto &f: found) {
+        memcpy(td->overlay_name_pool + at, f.second.c_str(), f.second.size() + 1);
+        *f.first = td->overlay_name_pool + at;
+        at += f.second.size() + 1;
+    }
+    log_message(LOG_INFO, "[TRACKER] Loaded %d overlay name(s).\n", (int) found.size());
+}
+
 // Whether a description tooltip is allowed right now and the cursor is over this goal. The empty
 // check comes first so a template without a single description costs nothing at all per goal.
 static bool tracker_description_hover_ok(const Tracker *t, const ImVec2 &rect_min, const ImVec2 &rect_max) {
@@ -5557,6 +5651,7 @@ static void tracker_free_template_data(TemplateData *td) {
     }
 
     run_completion_free(&td->run_completion);
+    free(td->overlay_name_pool);
 
     td->advancements = nullptr;
     td->stats = nullptr;
@@ -18016,6 +18111,7 @@ bool tracker_load_and_parse_data(Tracker *t, AppSettings *settings) {
     // template take their descriptions with them, and from the same lang_json the display names
     // came from, so the editor's unsaved preview carries its descriptions too.
     tracker_build_goal_descriptions(t->template_data, lang_json);
+    tracker_build_overlay_names(t->template_data, lang_json);
 
     // The template's run completion rule and the counter label that goes with it. The label comes
     // from the lang file so it translates; without one it is derived from the checked types.

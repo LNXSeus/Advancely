@@ -1206,6 +1206,29 @@ static const char *compact_display_name(const char *display, const char *root) {
     return (display && display[0] != '\0') ? display : root;
 }
 
+// Whether the template's overlay names replace the display names: always in Belt and Page, in
+// Compact only while "Use Overlay Names" is on.
+static bool overlay_names_on(const AppSettings *s) {
+    return s->overlay_render_mode != OVERLAY_RENDER_MODE_COMPACT || s->compact_use_overlay_names;
+}
+
+// A goal's name on the overlay: its overlay name when the template has one, else its display name.
+template<typename T>
+static const char *ov_name(const AppSettings *s, const T *goal) {
+    return (goal->overlay_name && overlay_names_on(s)) ? goal->overlay_name : goal->display_name;
+}
+
+static const char *ov_stage_name(const AppSettings *s, const SubGoal *stage) {
+    return (stage->overlay_name && overlay_names_on(s)) ? stage->overlay_name : stage->display_text;
+}
+
+// ms_stage_shown_text with the stage's overlay name; an any-order group's text has none.
+static const char *ov_stage_shown_text(const AppSettings *s, const MultiStageGoal *goal, int j) {
+    const char *text = ms_stage_shown_text(goal, j);
+    const SubGoal *stage = (j >= 0 && j < goal->stage_count) ? goal->stages[j] : nullptr;
+    return (stage && text == stage->display_text) ? ov_stage_name(s, stage) : text;
+}
+
 // The gap between a name and the value printed after it. An empty name leaves no gap, so the value
 // takes the name's place instead of starting with a stray space.
 static const char *name_value_sep(const char *name) {
@@ -1218,7 +1241,7 @@ static const char *name_value_sep(const char *name) {
 static void overlay_post_run_stat_text(const TrackableCategory *stat, const AppSettings *settings,
                                        char *name_buf, size_t name_size, char *prog_buf, size_t prog_size,
                                        int crit_index = -1) {
-    snprintf(name_buf, name_size, "%s", stat->display_name);
+    snprintf(name_buf, name_size, "%s", ov_name(settings, stat));
     prog_buf[0] = '\0';
     if (stat->is_single_stat_category) {
         if (stat->criteria_count > 0 && stat->criteria[0])
@@ -1239,8 +1262,8 @@ static void overlay_post_run_stat_text(const TrackableCategory *stat, const AppS
     }
     if (crit_index >= stat->criteria_count || !stat->criteria[crit_index]) return;
     const TrackableItem *crit = stat->criteria[crit_index];
-    snprintf(prog_buf, prog_size, "%d. %s%s(%d)", crit_index + 1, crit->display_name,
-             name_value_sep(crit->display_name), crit->progress);
+    snprintf(prog_buf, prog_size, "%d. %s%s(%d)", crit_index + 1, ov_name(settings, crit),
+             name_value_sep(ov_name(settings, crit)), crit->progress);
 }
 
 // The post-run statistics the overlay may show (template "Hidden" follows "Show Hidden Goals"), as
@@ -1347,7 +1370,7 @@ static int compact_build_cycle(const Tracker *t, const AppSettings *settings, Co
                 int item_order = compact_item_order(settings, kind, a->root_name);
                 if (item_order < 0) continue;
                 snprintf(out[n].label, sizeof(out[n].label), "%s",
-                         compact_display_name(a->display_name, a->root_name));
+                         compact_display_name(ov_name(settings, a), a->root_name));
                 out[n].completed = a->completed_criteria_count;
                 out[n].total = a->criteria_progress_total;
                 out[n].percent = false;
@@ -1373,7 +1396,7 @@ static int compact_build_cycle(const Tracker *t, const AppSettings *settings, Co
             if (goal <= 0 && goal != -1) continue;
             int item_order = compact_item_order(settings, COMPACT_COUNTER_STATS, s->root_name);
             if (item_order < 0) continue;
-            snprintf(out[n].label, sizeof(out[n].label), "%s", compact_display_name(s->display_name, s->root_name));
+            snprintf(out[n].label, sizeof(out[n].label), "%s", compact_display_name(ov_name(settings, s), s->root_name));
             out[n].completed = s->criteria[0]->progress;
             out[n].percent = false;
             out[n].percent_value = 0.0f;
@@ -1400,7 +1423,7 @@ static int compact_build_cycle(const Tracker *t, const AppSettings *settings, Co
                 !multi_stat_has_shown_sub_stat(s, settings)) continue;
             int item_order = compact_item_order(settings, COMPACT_COUNTER_SUB_STATS, s->root_name);
             if (item_order < 0) continue;
-            snprintf(out[n].label, sizeof(out[n].label), "%s", compact_display_name(s->display_name, s->root_name));
+            snprintf(out[n].label, sizeof(out[n].label), "%s", compact_display_name(ov_name(settings, s), s->root_name));
             out[n].completed = s->completed_criteria_count;
             out[n].total = s->criteria_count;
             out[n].percent = false;
@@ -1421,7 +1444,7 @@ static int compact_build_cycle(const Tracker *t, const AppSettings *settings, Co
             if (!c || goal_is_hidden(c->is_hidden, settings, OVERLAY_HIDDEN_CUSTOM)) continue;
             int item_order = compact_item_order(settings, COMPACT_COUNTER_CUSTOM, c->root_name);
             if (item_order < 0) continue;
-            snprintf(out[n].label, sizeof(out[n].label), "%s", compact_display_name(c->display_name, c->root_name));
+            snprintf(out[n].label, sizeof(out[n].label), "%s", compact_display_name(ov_name(settings, c), c->root_name));
             out[n].completed = c->progress;
             out[n].percent = false;
             out[n].percent_value = 0.0f;
@@ -1452,7 +1475,7 @@ static int compact_build_cycle(const Tracker *t, const AppSettings *settings, Co
             if (!c || goal_is_hidden(c->is_hidden, settings, OVERLAY_HIDDEN_COUNTERS)) continue;
             int item_order = compact_item_order(settings, COMPACT_COUNTER_COUNTERS, c->root_name);
             if (item_order < 0) continue;
-            snprintf(out[n].label, sizeof(out[n].label), "%s", compact_display_name(c->display_name, c->root_name));
+            snprintf(out[n].label, sizeof(out[n].label), "%s", compact_display_name(ov_name(settings, c), c->root_name));
             out[n].completed = c->completed_count;
             out[n].total = c->linked_goal_count;
             out[n].percent = false;
@@ -1957,7 +1980,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
             bool recipe = a->is_recipe;
             OverlayCompactCounterType whole_kind = recipe ? COMPACT_COUNTER_RECIPES : COMPACT_COUNTER_ADVANCEMENTS;
             OverlayCompactCounterType crit_kind = recipe ? COMPACT_COUNTER_RECIPE_CRITERIA : COMPACT_COUNTER_CRITERIA;
-            const char *aname = compact_display_name(a->display_name, a->root_name);
+            const char *aname = compact_display_name(ov_name(settings, a), a->root_name);
             // First completer (simple = who got it; complex-assigned = the current leader), like the
             // tracker's advancement face and its right-of-icon criterion face.
             const char *adv_face = (faces_on && a->first_contributor_uuid[0]) ? a->first_contributor_uuid : nullptr;
@@ -2000,7 +2023,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
                 snprintf(ptext, sizeof(ptext), "%s (%d/%d)", aname, shown, a->criteria_progress_total);
                 consider(crit_kind, crit_kind, a->root_name, key, 0, c->done, true,
                          a->icon_path, ptext, c->icon_path,
-                         compact_display_name(c->display_name, c->root_name),
+                         compact_display_name(ov_name(settings, c), c->root_name),
                          c->is_shared && (!c->is_shared_same_parent || settings->overlay_shared_icon_keep_redundant),
                          adv_face);
             }
@@ -2009,7 +2032,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
         for (int i = 0; i < td->stat_count; i++) {
             TrackableCategory *s = td->stats[i];
             if (!s || s->is_post_run) continue;
-            const char *sname = compact_display_name(s->display_name, s->root_name);
+            const char *sname = compact_display_name(ov_name(settings, s), s->root_name);
             if (s->is_single_stat_category) {
                 if (goal_is_hidden(s->is_hidden, settings, OVERLAY_HIDDEN_STATS)) continue;
                 if (s->criteria_count < 1 || !s->criteria[0]) continue;
@@ -2064,7 +2087,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
                     // shows value / target, an open-ended one just the value).
                     const char *subbox = compact_done_box(settings, sub->is_manually_completed, sub->done);
                     // An unnamed sub-stat shows only its value, which then sits where the name would be.
-                    const char *subname = sub->display_name;
+                    const char *subname = ov_name(settings, sub);
                     const char *subsep = name_value_sep(subname);
                     char subbody[240];
                     if (item_progress_hidden(sub))
@@ -2115,13 +2138,13 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
             snprintf(key, sizeof(key), "unl|%s", u->root_name);
             // Unlocks are AND-merged across players (no single contributor), so no face, like the tracker.
             consider(COMPACT_COUNTER_UNLOCKS, COMPACT_COUNTER_UNLOCKS, nullptr, key, 0, u->done, false,
-                     nullptr, nullptr, u->icon_path, compact_display_name(u->display_name, u->root_name), false,
+                     nullptr, nullptr, u->icon_path, compact_display_name(ov_name(settings, u), u->root_name), false,
                      nullptr);
         }
         for (int i = 0; i < td->custom_goal_count; i++) {
             TrackableItem *c = td->custom_goals[i];
             if (!c || goal_is_hidden(c->is_hidden, settings, OVERLAY_HIDDEN_CUSTOM)) continue;
-            const char *cname = compact_display_name(c->display_name, c->root_name);
+            const char *cname = compact_display_name(ov_name(settings, c), c->root_name);
             if (c->goal > 0) {
                 // Targeted custom goals are counter-driven, not manually checkable; the count usually
                 // shows completion, but a linked goal can complete one early (count < goal), so mark
@@ -2158,7 +2181,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
             char gname[224];
             // An unnamed multi-stage goal shows only its stage: falling back to the root_name would
             // put the raw ID ("ms_goal:bees:") in front of every stage on the one line it pops as.
-            compact_ms_label(gname, sizeof(gname), g->display_name);
+            compact_ms_label(gname, sizeof(gname), ov_name(settings, g));
             const char *gsep = (gname[0] != '\0') ? " " : "";
             const char *icon = g->icon_path;
             int stat_prog = 0;
@@ -2172,7 +2195,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
                 char st_suffix[48];
                 ms_stage_progress_suffix(st_suffix, sizeof(st_suffix), st);
                 if (st_suffix[0] != '\0') stat_prog = ms_stage_shown_progress(st);
-                snprintf(itext, sizeof(itext), "%s%s%s%s", gname, gsep, ms_stage_shown_text(g, stage), st_suffix);
+                snprintf(itext, sizeof(itext), "%s%s%s%s", gname, gsep, ov_stage_shown_text(settings, g, stage), st_suffix);
             }
             snprintf(key, sizeof(key), "ms|%s", g->root_name);
             // Only the in-stage stat counts as this goal's progress; the number of cleared stages always
@@ -2192,7 +2215,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
             const char *cbox = compact_auto_box(settings, c->done);
             char cntbody[240];
             snprintf(cntbody, sizeof(cntbody), "%s (%d/%d)",
-                     compact_display_name(c->display_name, c->root_name), c->completed_count, c->linked_goal_count);
+                     compact_display_name(ov_name(settings, c), c->root_name), c->completed_count, c->linked_goal_count);
             compact_marked_line(itext, sizeof(itext), cbox, right_align, cntbody);
             snprintf(key, sizeof(key), "cnt|%s", c->root_name);
             // Counters aggregate linked goals with no single contributor, so no face (as on the tracker).
@@ -2395,7 +2418,7 @@ static float compact_stack_worst_width(Overlay *o, const Tracker *t, const AppSe
         bool recipe = a->is_recipe;
         OverlayCompactCounterType wk = recipe ? COMPACT_COUNTER_RECIPES : COMPACT_COUNTER_ADVANCEMENTS;
         OverlayCompactCounterType ck = recipe ? COMPACT_COUNTER_RECIPE_CRITERIA : COMPACT_COUNTER_CRITERIA;
-        const char *an = compact_display_name(a->display_name, a->root_name);
+        const char *an = compact_display_name(ov_name(settings, a), a->root_name);
         // Only simple goals pop as a whole-goal line (complex ones pop via their criteria), so only
         // they contribute the bare-name width here.
         if (a->criteria_count == 0 && !goal_is_hidden(a->is_hidden, settings, adv_hidden_type(a)) &&
@@ -2408,14 +2431,14 @@ static float compact_stack_worst_width(Overlay *o, const Tracker *t, const AppSe
             for (int j = 0; j < a->criteria_count; j++) {
                 TrackableItem *c = a->criteria[j];
                 if (!c || c->hidden_by_group || criterion_is_hidden(a, c, settings)) continue;
-                measure(compact_display_name(c->display_name, c->root_name));
+                measure(compact_display_name(ov_name(settings, c), c->root_name));
             }
         }
     }
     for (int i = 0; i < td->stat_count; i++) {
         TrackableCategory *s = td->stats[i];
         if (!s || s->is_post_run) continue;
-        const char *sn = compact_display_name(s->display_name, s->root_name);
+        const char *sn = compact_display_name(ov_name(settings, s), s->root_name);
         if (s->is_single_stat_category) {
             if (goal_is_hidden(s->is_hidden, settings, OVERLAY_HIDDEN_STATS)) continue;
             if (s->criteria_count < 1 || !s->criteria[0]) continue;
@@ -2440,7 +2463,7 @@ static float compact_stack_worst_width(Overlay *o, const Tracker *t, const AppSe
             for (int j = 0; j < s->criteria_count; j++) {
                 TrackableItem *sub = s->criteria[j];
                 if (!sub || sub_stat_is_hidden(s, sub, settings)) continue;
-                const char *subn = sub->display_name;
+                const char *subn = ov_name(settings, sub);
                 if (item_progress_hidden(sub)) {
                     snprintf(buf, sizeof(buf), "[x] %s", subn);
                 } else if (sub->goal > 0) {
@@ -2457,13 +2480,13 @@ static float compact_stack_worst_width(Overlay *o, const Tracker *t, const AppSe
         TrackableItem *u = td->unlocks[i];
         if (!u || goal_is_hidden(u->is_hidden, settings, OVERLAY_HIDDEN_UNLOCKS)) continue;
         if (!compact_stack_allows(settings, COMPACT_COUNTER_UNLOCKS, COMPACT_COUNTER_UNLOCKS, nullptr)) continue;
-        measure(compact_display_name(u->display_name, u->root_name));
+        measure(compact_display_name(ov_name(settings, u), u->root_name));
     }
     for (int i = 0; i < td->custom_goal_count; i++) {
         TrackableItem *c = td->custom_goals[i];
         if (!c || goal_is_hidden(c->is_hidden, settings, OVERLAY_HIDDEN_CUSTOM)) continue;
         if (!compact_stack_allows(settings, COMPACT_COUNTER_CUSTOM, COMPACT_COUNTER_CUSTOM, c->root_name)) continue;
-        const char *cn = compact_display_name(c->display_name, c->root_name);
+        const char *cn = compact_display_name(ov_name(settings, c), c->root_name);
         if (item_progress_hidden(c)) {
             snprintf(buf, sizeof(buf), "[x] %s", cn); // reserve the done-marker width
         } else if (c->goal > 0) {
@@ -2480,7 +2503,7 @@ static float compact_stack_worst_width(Overlay *o, const Tracker *t, const AppSe
         if (!compact_stack_allows(settings, COMPACT_COUNTER_MULTISTAGE, COMPACT_COUNTER_MULTISTAGE, g->root_name))
             continue;
         char gn[224];
-        compact_ms_label(gn, sizeof(gn), g->display_name);
+        compact_ms_label(gn, sizeof(gn), ov_name(settings, g));
         const char *gsep = (gn[0] != '\0') ? " " : "";
         for (int j = 0; j < g->stage_count; j++) {
             const SubGoal *st = (g->stages) ? g->stages[j] : nullptr;
@@ -2488,9 +2511,9 @@ static float compact_stack_worst_width(Overlay *o, const Tracker *t, const AppSe
             int group_first = j, group_last = j;
             ms_stage_group_range(g, j, &group_first, &group_last);
             const char *group_text = (group_first < group_last) ? g->stages[group_first]->group_text : "";
-            const char *texts[2] = {st->display_text, group_text};
+            const char *texts[2] = {ov_stage_name(settings, st), group_text};
             for (const char *text: texts) {
-                if (text != st->display_text && text[0] == '\0') continue;
+                if (text != ov_stage_name(settings, st) && text[0] == '\0') continue;
                 const int st_target = ms_stage_shown_target(st);
                 if (st_target > 0) {
                     compact_worst_count(cnt, sizeof(cnt), st_target, wdig);
@@ -2508,7 +2531,7 @@ static float compact_stack_worst_width(Overlay *o, const Tracker *t, const AppSe
         CounterGoal *c = td->counter_goals[i];
         if (!c || goal_is_hidden(c->is_hidden, settings, OVERLAY_HIDDEN_COUNTERS)) continue;
         if (!compact_stack_allows(settings, COMPACT_COUNTER_COUNTERS, COMPACT_COUNTER_COUNTERS, c->root_name)) continue;
-        const char *cn = compact_display_name(c->display_name, c->root_name);
+        const char *cn = compact_display_name(ov_name(settings, c), c->root_name);
         compact_worst_count(cnt, sizeof(cnt), c->linked_goal_count, wdig);
         snprintf(buf, sizeof(buf), "[x] %s (%s)", cn, cnt); // reserve the done-marker width
         measure(buf);
@@ -4581,7 +4604,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
 
                 if (display_item.type == OverlayDisplayItem::ADVANCEMENT) {
                     auto *adv = static_cast<TrackableCategory *>(display_item.item_ptr);
-                    strncpy(name_buf, adv->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, adv), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
 
@@ -4590,9 +4613,9 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                  adv->criteria_count, adv->criteria_count);
 
                         for (int j = 0; j < adv->criteria_count; ++j) {
-                            if (adv->criteria[j] && strlen(adv->criteria[j]->display_name) > strlen(
+                            if (adv->criteria[j] && strlen(ov_name(settings, adv->criteria[j])) > strlen(
                                     longest_criterion_buf)) {
-                                strncpy(longest_criterion_buf, adv->criteria[j]->display_name,
+                                strncpy(longest_criterion_buf, ov_name(settings, adv->criteria[j]),
                                         sizeof(longest_criterion_buf) - 1);
                                 longest_criterion_buf[sizeof(longest_criterion_buf) - 1] = '\0';
                             }
@@ -4603,7 +4626,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     }
                 } else if (display_item.type == OverlayDisplayItem::UNLOCK) {
                     auto *unlock = static_cast<TrackableItem *>(display_item.item_ptr);
-                    strncpy(name_buf, unlock->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, unlock), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                 }
@@ -4611,14 +4634,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 // Handle width calculation for forced items (same logic as Row 3)
                 else if (display_item.type == OverlayDisplayItem::STAT) {
                     auto *stat = static_cast<TrackableCategory *>(display_item.item_ptr);
-                    strncpy(name_buf, stat->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, stat), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
 
                     if (!stat->is_single_stat_category) {
                         // Complex stat (even if one sub-stat)
-                        snprintf(name_buf, sizeof(name_buf), "%s%s(%d / %d)", stat->display_name,
-                                 name_value_sep(stat->display_name), stat->completed_criteria_count,
+                        snprintf(name_buf, sizeof(name_buf), "%s%s(%d / %d)", ov_name(settings, stat),
+                                 name_value_sep(ov_name(settings, stat)), stat->completed_criteria_count,
                                  stat->criteria_count);
                         TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
 
@@ -4626,13 +4649,13 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             TrackableItem *crit = stat->criteria[j];
                             char temp_sub_stat_buf[256] = {0};
                             if (item_progress_hidden(crit)) {
-                                snprintf(temp_sub_stat_buf, sizeof(temp_sub_stat_buf), "%d. %s", j + 1, crit->display_name);
+                                snprintf(temp_sub_stat_buf, sizeof(temp_sub_stat_buf), "%d. %s", j + 1, ov_name(settings, crit));
                             } else if (crit->goal > 0) {
                                 snprintf(temp_sub_stat_buf, sizeof(temp_sub_stat_buf), "%d. %s%s(%d / %d)", j + 1,
-                                         crit->display_name, name_value_sep(crit->display_name), crit->goal, crit->goal);
+                                         ov_name(settings, crit), name_value_sep(ov_name(settings, crit)), crit->goal, crit->goal);
                             } else if (crit->goal == -1) {
                                 snprintf(temp_sub_stat_buf, sizeof(temp_sub_stat_buf), "%d. %s%s(999)", j + 1,
-                                         crit->display_name, name_value_sep(crit->display_name));
+                                         ov_name(settings, crit), name_value_sep(ov_name(settings, crit)));
                             }
                             if (strlen(temp_sub_stat_buf) > strlen(longest_criterion_buf)) {
                                 // Reuse longest_criterion_buf
@@ -4650,7 +4673,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     }
                 } else if (display_item.type == OverlayDisplayItem::CUSTOM) {
                     auto *goal = static_cast<TrackableItem *>(display_item.item_ptr);
-                    strncpy(name_buf, goal->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                     if (goal->goal > 0 && !item_progress_hidden(goal)) {
@@ -4661,7 +4684,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     }
                 } else if (display_item.type == OverlayDisplayItem::MULTISTAGE) {
                     auto *goal = static_cast<MultiStageGoal *>(display_item.item_ptr);
-                    strncpy(name_buf, goal->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                     for (int j = 0; j < goal->stage_count; ++j) {
@@ -4672,9 +4695,9 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         int group_first = j, group_last = j;
                         ms_stage_group_range(goal, j, &group_first, &group_last);
                         const char *group_text = (group_first < group_last) ? goal->stages[group_first]->group_text : "";
-                        const char *texts[2] = {stage->display_text, group_text};
+                        const char *texts[2] = {ov_stage_name(settings, stage), group_text};
                         for (const char *text: texts) {
-                            if (text != stage->display_text && text[0] == '\0') continue;
+                            if (text != ov_stage_name(settings, stage) && text[0] == '\0') continue;
                             snprintf(temp_stage_buf, sizeof(temp_stage_buf), "%s%s", text, stage_suffix);
                             int w_stage = overlay_wrapped_text_width(o->font, settings, wraps, name_buf,
                                                                      temp_stage_buf);
@@ -4683,7 +4706,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     }
                 } else if (display_item.type == OverlayDisplayItem::COUNTER) {
                     auto *counter = static_cast<CounterGoal *>(display_item.item_ptr);
-                    strncpy(name_buf, counter->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, counter), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                     snprintf(potential_progress_buf, sizeof(potential_progress_buf), "(%d / %d)",
@@ -4789,14 +4812,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                     anim_bg = o->adv_bg_half_done_anim;
                                 }
                                 icon_path = adv->icon_path;
-                                strncpy(name_buf, adv->display_name, sizeof(name_buf) - 1);
+                                strncpy(name_buf, ov_name(settings, adv), sizeof(name_buf) - 1);
                                 name_buf[sizeof(name_buf) - 1] = '\0';
 
                                 if (adv->criteria_progress_total > 0 &&
                                     adv->completed_criteria_count == adv->criteria_progress_total - 1) {
                                     for (int j = 0; j < adv->criteria_count; ++j) {
                                         if (!adv->criteria[j]->done) {
-                                            strncpy(progress_buf, adv->criteria[j]->display_name,
+                                            strncpy(progress_buf, ov_name(settings, adv->criteria[j]),
                                                     sizeof(progress_buf) - 1);
                                             progress_buf[sizeof(progress_buf) - 1] = '\0';
                                             break;
@@ -4818,7 +4841,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                     anim_bg = o->adv_bg_done_anim;
                                 }
                                 icon_path = unlock->icon_path;
-                                strncpy(name_buf, unlock->display_name, sizeof(name_buf) - 1);
+                                strncpy(name_buf, ov_name(settings, unlock), sizeof(name_buf) - 1);
                                 name_buf[sizeof(name_buf) - 1] = '\0';
                                 break;
                             }
@@ -4841,8 +4864,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                 if (!stat->is_single_stat_category) {
                                     // If complex stat it cycles (even if just one sub-stat)
                                     // Multi-stat / Complex Stat Logic
-                                    snprintf(name_buf, sizeof(name_buf), "%s%s(%d / %d)", stat->display_name,
-                                             name_value_sep(stat->display_name), stat->completed_criteria_count,
+                                    snprintf(name_buf, sizeof(name_buf), "%s%s(%d / %d)", ov_name(settings, stat),
+                                             name_value_sep(ov_name(settings, stat)), stat->completed_criteria_count,
                                              stat->criteria_count);
                                     // Cycle logic for multi-stat
                                     std::vector<int> incomplete_indices;
@@ -4861,20 +4884,20 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                         int original_crit_index = incomplete_indices[list_index_to_show];
                                         TrackableItem *crit = stat->criteria[original_crit_index];
                                         if (item_progress_hidden(crit)) {
-                                            snprintf(progress_buf, sizeof(progress_buf), "%d. %s", original_crit_index + 1, crit->display_name);
+                                            snprintf(progress_buf, sizeof(progress_buf), "%d. %s", original_crit_index + 1, ov_name(settings, crit));
                                         } else if (crit->goal > 0) {
                                             snprintf(progress_buf, sizeof(progress_buf), "%d. %s%s(%d / %d)",
-                                                     original_crit_index + 1, crit->display_name,
-                                                     name_value_sep(crit->display_name), crit->progress,
+                                                     original_crit_index + 1, ov_name(settings, crit),
+                                                     name_value_sep(ov_name(settings, crit)), crit->progress,
                                                      crit->goal);
                                         } else if (crit->goal == -1) {
                                             snprintf(progress_buf, sizeof(progress_buf), "%d. %s%s(%d)",
-                                                     original_crit_index + 1, crit->display_name,
-                                                     name_value_sep(crit->display_name), crit->progress);
+                                                     original_crit_index + 1, ov_name(settings, crit),
+                                                     name_value_sep(ov_name(settings, crit)), crit->progress);
                                         }
                                     }
                                 } else {
-                                    strncpy(name_buf, stat->display_name, sizeof(name_buf) - 1);
+                                    strncpy(name_buf, ov_name(settings, stat), sizeof(name_buf) - 1);
                                     name_buf[sizeof(name_buf) - 1] = '\0';
                                     if (stat->criteria_count == 1) {
                                         TrackableItem *crit = stat->criteria[0];
@@ -4900,7 +4923,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                     anim_bg = o->adv_bg_half_done_anim;
                                 }
                                 icon_path = goal->icon_path;
-                                strncpy(name_buf, goal->display_name, sizeof(name_buf) - 1);
+                                strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
                                 name_buf[sizeof(name_buf) - 1] = '\0';
                                 if (goal->goal > 0 && !item_progress_hidden(goal))
                                     snprintf(progress_buf, sizeof(progress_buf), "(%d / %d)",
@@ -4922,7 +4945,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                     anim_bg = o->adv_bg_half_done_anim;
                                 }
                                 icon_path = goal->icon_path;
-                                strncpy(name_buf, goal->display_name, sizeof(name_buf) - 1);
+                                strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
                                 name_buf[sizeof(name_buf) - 1] = '\0';
 
                                 if (goal->current_stage < goal->stage_count) {
@@ -4930,7 +4953,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                     char stage_suffix[48];
                                     ms_stage_progress_suffix(stage_suffix, sizeof(stage_suffix), active_stage);
                                     snprintf(progress_buf, sizeof(progress_buf), "%s%s",
-                                             ms_stage_shown_text(goal, goal->current_stage), stage_suffix);
+                                             ov_stage_shown_text(settings, goal, goal->current_stage), stage_suffix);
                                 }
                                 break;
                             }
@@ -4946,7 +4969,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                     anim_bg = o->adv_bg_half_done_anim;
                                 }
                                 icon_path = counter->icon_path;
-                                strncpy(name_buf, counter->display_name, sizeof(name_buf) - 1);
+                                strncpy(name_buf, ov_name(settings, counter), sizeof(name_buf) - 1);
                                 name_buf[sizeof(name_buf) - 1] = '\0';
                                 snprintf(progress_buf, sizeof(progress_buf), "(%d / %d)",
                                          counter->completed_count, counter->linked_goal_count);
@@ -5104,7 +5127,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
             switch (display_item.type) {
                 case OverlayDisplayItem::ADVANCEMENT: {
                     auto *adv = static_cast<TrackableCategory *>(display_item.item_ptr);
-                    strncpy(name_buf, adv->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, adv), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                     if (adv->criteria_count > 0) {
@@ -5117,7 +5140,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 }
                 case OverlayDisplayItem::UNLOCK: {
                     auto *unlock = static_cast<TrackableItem *>(display_item.item_ptr);
-                    strncpy(name_buf, unlock->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, unlock), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                     break;
@@ -5140,15 +5163,15 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                         break;
                     }
-                    strncpy(name_buf, stat->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, stat), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
 
                     if (!stat->is_single_stat_category) {
                         // Complex Stat
                         // Find longest sub-stat line (e.g., "1. Name (X / Y)")
-                        snprintf(name_buf, sizeof(name_buf), "%s%s(%d / %d)", stat->display_name,
-                                 name_value_sep(stat->display_name), stat->completed_criteria_count,
+                        snprintf(name_buf, sizeof(name_buf), "%s%s(%d / %d)", ov_name(settings, stat),
+                                 name_value_sep(ov_name(settings, stat)), stat->completed_criteria_count,
                                  stat->criteria_count);
                         TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
 
@@ -5156,14 +5179,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             TrackableItem *crit = stat->criteria[j];
                             char temp_sub_stat_buf[256] = {0};
                             if (item_progress_hidden(crit)) {
-                                snprintf(temp_sub_stat_buf, sizeof(temp_sub_stat_buf), "%d. %s", j + 1, crit->display_name);
+                                snprintf(temp_sub_stat_buf, sizeof(temp_sub_stat_buf), "%d. %s", j + 1, ov_name(settings, crit));
                             } else if (crit->goal > 0) {
                                 snprintf(temp_sub_stat_buf, sizeof(temp_sub_stat_buf), "%d. %s%s(%d / %d)", j + 1,
-                                         crit->display_name, name_value_sep(crit->display_name), crit->goal,
+                                         ov_name(settings, crit), name_value_sep(ov_name(settings, crit)), crit->goal,
                                          crit->goal); // Use max progress for width
                             } else if (crit->goal == -1) {
                                 snprintf(temp_sub_stat_buf, sizeof(temp_sub_stat_buf), "%d. %s%s(999)", j + 1,
-                                         crit->display_name, name_value_sep(crit->display_name)); // Assume 3 digits for width
+                                         ov_name(settings, crit), name_value_sep(ov_name(settings, crit))); // Assume 3 digits for width
                             }
                             if (strlen(temp_sub_stat_buf) > strlen(longest_progress_buf)) {
                                 strcpy(longest_progress_buf, temp_sub_stat_buf);
@@ -5184,7 +5207,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 }
                 case OverlayDisplayItem::CUSTOM: {
                     auto *goal = static_cast<TrackableItem *>(display_item.item_ptr);
-                    strncpy(name_buf, goal->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                     if (goal->goal > 0 && !item_progress_hidden(goal)) {
@@ -5198,7 +5221,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 case OverlayDisplayItem::MULTISTAGE: {
                     auto *goal = static_cast<MultiStageGoal *>(display_item.item_ptr);
 
-                    strncpy(name_buf, goal->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                     // Find longest stage text
@@ -5210,9 +5233,9 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         int group_first = j, group_last = j;
                         ms_stage_group_range(goal, j, &group_first, &group_last);
                         const char *group_text = (group_first < group_last) ? goal->stages[group_first]->group_text : "";
-                        const char *texts[2] = {stage->display_text, group_text};
+                        const char *texts[2] = {ov_stage_name(settings, stage), group_text};
                         for (const char *text: texts) {
-                            if (text != stage->display_text && text[0] == '\0') continue;
+                            if (text != ov_stage_name(settings, stage) && text[0] == '\0') continue;
                             snprintf(temp_stage_buf, sizeof(temp_stage_buf), "%s%s", text, stage_suffix);
                             int w_stage = overlay_wrapped_text_width(o->font, settings, wraps, name_buf,
                                                                      temp_stage_buf);
@@ -5223,7 +5246,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 }
                 case OverlayDisplayItem::COUNTER: {
                     auto *counter = static_cast<CounterGoal *>(display_item.item_ptr);
-                    strncpy(name_buf, counter->display_name, sizeof(name_buf) - 1);
+                    strncpy(name_buf, ov_name(settings, counter), sizeof(name_buf) - 1);
                     name_buf[sizeof(name_buf) - 1] = '\0';
                     TTF_MeasureString(o->font, name_buf, 0, 0, &w_name, nullptr);
                     snprintf(longest_progress_buf, sizeof(longest_progress_buf), "(%d / %d)",
@@ -5331,14 +5354,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                 anim_bg = o->adv_bg_half_done_anim;
                             }
                             icon_path = adv->icon_path;
-                            strncpy(name_buf, adv->display_name, sizeof(name_buf) - 1);
+                            strncpy(name_buf, ov_name(settings, adv), sizeof(name_buf) - 1);
                             name_buf[sizeof(name_buf) - 1] = '\0';
 
                             if (adv->criteria_progress_total > 0 &&
                                 adv->completed_criteria_count == adv->criteria_progress_total - 1) {
                                 for (int j = 0; j < adv->criteria_count; ++j) {
                                     if (!adv->criteria[j]->done) {
-                                        strncpy(progress_buf, adv->criteria[j]->display_name,
+                                        strncpy(progress_buf, ov_name(settings, adv->criteria[j]),
                                                 sizeof(progress_buf) - 1);
                                         progress_buf[sizeof(progress_buf) - 1] = '\0';
                                         break;
@@ -5359,7 +5382,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                 anim_bg = o->adv_bg_done_anim;
                             }
                             icon_path = unlock->icon_path;
-                            strncpy(name_buf, unlock->display_name, sizeof(name_buf) - 1);
+                            strncpy(name_buf, ov_name(settings, unlock), sizeof(name_buf) - 1);
                             name_buf[sizeof(name_buf) - 1] = '\0';
                             break;
                         }
@@ -5389,8 +5412,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             if (!stat->is_single_stat_category) {
                                 // If it's a complex stat (even if just one sub-stat)
                                 // Multi-stat / Complex stat logic
-                                snprintf(name_buf, sizeof(name_buf), "%s%s(%d / %d)", stat->display_name,
-                                         name_value_sep(stat->display_name), stat->completed_criteria_count,
+                                snprintf(name_buf, sizeof(name_buf), "%s%s(%d / %d)", ov_name(settings, stat),
+                                         name_value_sep(ov_name(settings, stat)), stat->completed_criteria_count,
                                          stat->criteria_count);
 
                                 std::vector<int> incomplete_indices;
@@ -5412,23 +5435,23 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                     TrackableItem *crit = stat->criteria[original_crit_index];
 
                                     if (item_progress_hidden(crit)) {
-                                        snprintf(progress_buf, sizeof(progress_buf), "%d. %s", original_crit_index + 1, crit->display_name);
+                                        snprintf(progress_buf, sizeof(progress_buf), "%d. %s", original_crit_index + 1, ov_name(settings, crit));
                                     } else if (crit->goal > 0) {
                                         snprintf(progress_buf, sizeof(progress_buf), "%d. %s%s(%d / %d)",
-                                                 original_crit_index + 1, crit->display_name,
-                                                 name_value_sep(crit->display_name), crit->progress,
+                                                 original_crit_index + 1, ov_name(settings, crit),
+                                                 name_value_sep(ov_name(settings, crit)), crit->progress,
                                                  crit->goal);
                                     } else if (crit->goal == -1) {
                                         snprintf(progress_buf, sizeof(progress_buf), "%d. %s%s(%d)",
-                                                 original_crit_index + 1, crit->display_name,
-                                                 name_value_sep(crit->display_name), crit->progress);
+                                                 original_crit_index + 1, ov_name(settings, crit),
+                                                 name_value_sep(ov_name(settings, crit)), crit->progress);
                                     }
                                 } else {
                                     progress_buf[0] = '\0';
                                 }
                             } else {
                                 // Simple stat
-                                strncpy(name_buf, stat->display_name, sizeof(name_buf) - 1);
+                                strncpy(name_buf, ov_name(settings, stat), sizeof(name_buf) - 1);
                                 name_buf[sizeof(name_buf) - 1] = '\0';
                                 if (stat->criteria_count == 1) {
                                     TrackableItem *crit = stat->criteria[0];
@@ -5454,7 +5477,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                 anim_bg = o->adv_bg_half_done_anim;
                             }
                             icon_path = goal->icon_path;
-                            strncpy(name_buf, goal->display_name, sizeof(name_buf) - 1);
+                            strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
                             name_buf[sizeof(name_buf) - 1] = '\0';
                             if (goal->goal > 0 && !item_progress_hidden(goal)) {
                                 snprintf(progress_buf, sizeof(progress_buf), "(%d / %d)", goal->progress, goal->goal);
@@ -5484,14 +5507,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                 icon_path = goal->icon_path;
                             }
 
-                            strncpy(name_buf, goal->display_name, sizeof(name_buf) - 1);
+                            strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
                             name_buf[sizeof(name_buf) - 1] = '\0';
                             if (goal->current_stage < goal->stage_count) {
                                 SubGoal *active_stage = goal->stages[goal->current_stage];
                                 char stage_suffix[48];
                                 ms_stage_progress_suffix(stage_suffix, sizeof(stage_suffix), active_stage);
                                 snprintf(progress_buf, sizeof(progress_buf), "%s%s",
-                                         ms_stage_shown_text(goal, goal->current_stage), stage_suffix);
+                                         ov_stage_shown_text(settings, goal, goal->current_stage), stage_suffix);
                             }
                             break;
                         }
@@ -5507,7 +5530,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                 anim_bg = o->adv_bg_half_done_anim;
                             }
                             icon_path = counter->icon_path;
-                            strncpy(name_buf, counter->display_name, sizeof(name_buf) - 1);
+                            strncpy(name_buf, ov_name(settings, counter), sizeof(name_buf) - 1);
                             name_buf[sizeof(name_buf) - 1] = '\0';
                             snprintf(progress_buf, sizeof(progress_buf), "(%d / %d)",
                                      counter->completed_count, counter->linked_goal_count);

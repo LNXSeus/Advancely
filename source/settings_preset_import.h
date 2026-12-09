@@ -142,7 +142,8 @@ typedef enum {
     X("general.overlay_settle_time", PRESET_GROUP_OVERLAY, "Settle Animation (s)", 0, NULL) \
     X("general.overlay_page_interval", PRESET_GROUP_OVERLAY, "Page Switch Interval (s)", 0, NULL) \
     X("general.overlay_page_align", PRESET_GROUP_OVERLAY, "Page Alignment", 0, "Left|Center|Right") \
-    X("visuals.compact_show_row1_icons", PRESET_GROUP_OVERLAY, "Compact Row 1: Show Icons", 0, NULL) \
+    X("visuals.compact_use_overlay_names", PRESET_GROUP_OVERLAY, "Compact: Use Overlay Names", 0, NULL) \
+    X("visuals.compact_show_row1_icons",PRESET_GROUP_OVERLAY, "Compact Row 1: Show Icons", 0, NULL) \
     X("visuals.compact_row1_icon_size", PRESET_GROUP_OVERLAY, "Compact Row 1: Icon Size", 0, NULL) \
     X("visuals.compact_icon_shared_size", PRESET_GROUP_OVERLAY, "Compact Row 1: Shared Icon Size", 0, NULL) \
     X("visuals.compact_row1_spacing", PRESET_GROUP_OVERLAY, "Compact Row 1: Horizontal Icon Spacing", 0, NULL) \
