@@ -7,8 +7,7 @@
 	"layout_flag":	"",
 	"category_display_name":	"All Advancements",
 	"general":	{
-		"enable_overlay":	true,
-		"overlay_row_font_size":	19
+		"enable_overlay":	true
 	},
 	"visuals":	{
 		"overlay_window":	{
