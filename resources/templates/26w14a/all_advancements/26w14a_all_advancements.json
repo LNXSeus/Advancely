@@ -420,5 +420,14 @@
 	"unlocks":	[],
 	"custom":	[],
 	"multi_stage_goals":	[],
-	"counter_goals":	[]
+	"counter_goals":	[],
+	"run_completion":	{
+		"types":	["advancements"],
+		"goals":	[],
+		"use_count":	false,
+		"count":	1,
+		"use_percent":	false,
+		"percent":	100,
+		"require_both":	false
+	}
 }

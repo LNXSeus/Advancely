@@ -528,9 +528,9 @@
 	"run_completion":	{
 		"types":	["advancements"],
 		"goals":	[],
-		"use_count":	false,
-		"count":	1,
-		"use_percent":	true,
+		"use_count":	true,
+		"count":	40,
+		"use_percent":	false,
 		"percent":	50,
 		"require_both":	false
 	}
