@@ -2407,37 +2407,6 @@
 			"anchor":	4
 		}
 	},
-	"stat.stat:debris_picked_up":	{
-		"icon_pos":	{
-			"x":	1248,
-			"y":	375
-		},
-		"text_pos":	{
-			"x":	-200000,
-			"y":	100
-		},
-		"progress_pos":	{
-			"x":	1296,
-			"y":	483,
-			"anchor":	4
-		}
-	},
-	"stat.stat:bee_nests_picked_up":	{
-		"icon_pos":	{
-			"x":	1248,
-			"y":	250
-		},
-		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
-		},
-		"progress_pos":	{
-			"x":	1296,
-			"y":	358,
-			"anchor":	4
-		}
-	},
 	"stat.cauldrons":	{
 		"icon_pos":	{
 			"x":	1237,
@@ -2477,19 +2446,17 @@
 	},
 	"multi_stage_goal.ms_goal:netherite":	{
 		"icon_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
+			"x":	1248,
+			"y":	375
 		},
 		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
+			"x":	-200000,
+			"y":	100
 		},
 		"progress_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
+			"x":	1296,
+			"y":	483,
+			"anchor":	4
 		}
 	},
 	"multi_stage_goal.ms_goal:thunder":	{
@@ -2497,9 +2464,14 @@
 			"x":	1128,
 			"y":	0
 		},
-		"progress_pos":	{
+		"text_pos":	{
 			"x":	-200000,
-			"y":	0
+			"y":	100
+		},
+		"progress_pos":	{
+			"x":	1176,
+			"y":	108,
+			"anchor":	4
 		}
 	},
 	"multi_stage_goal.ms_goal:egap":	{
@@ -2507,15 +2479,37 @@
 			"x":	1248,
 			"y":	0
 		},
-		"progress_pos":	{
+		"text_pos":	{
 			"x":	-200000,
 			"y":	100
+		},
+		"progress_pos":	{
+			"x":	1296,
+			"y":	108,
+			"anchor":	4
 		}
 	},
 	"multi_stage_goal.ms_goal:bees":	{
 		"icon_pos":	{
 			"x":	1248,
 			"y":	250
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	1296,
+			"y":	358,
+			"anchor":	4
+		}
+	},
+	"multi_stage_goal.ms_goal:laar":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
 		},
 		"text_pos":	{
 			"x":	-3000,
