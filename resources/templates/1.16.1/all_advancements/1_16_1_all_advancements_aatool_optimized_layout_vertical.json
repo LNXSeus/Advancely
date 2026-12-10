@@ -1385,18 +1385,6 @@
 			"y":	1633
 		}
 	},
-	"stat.stat:debris_picked_up":	{
-		"icon_pos":	{
-			"x":	0,
-			"y":	1773
-		}
-	},
-	"stat.stat:bee_nests_picked_up":	{
-		"icon_pos":	{
-			"x":	0,
-			"y":	1913
-		}
-	},
 	"multi_stage_goal.ms_goal:beacon":	{
 		"icon_pos":	{
 			"x":	1300,

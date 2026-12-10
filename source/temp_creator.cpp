@@ -21089,14 +21089,16 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         save_message_type = MSG_NONE;
                                     }
                                     if (ImGui::IsItemHovered()) {
-                                        char tooltip_buffer[512];
+                                        char tooltip_buffer[768];
                                         snprintf(tooltip_buffer, sizeof(tooltip_buffer),
                                                  "Mark this stage complete automatically once the next stage is\n"
                                                  "completed (in addition to its own trigger and any linked goals).\n"
                                                  "Chains backward, so a completed later stage pulls earlier\n"
                                                  "opted-in stages forward.\n"
                                                  "If the next stage starts an any-order group, completing any stage\n"
-                                                 "of that group is enough (e.g. VVF before Surge Protector).");
+                                                 "of that group is enough (e.g. VVF before Surge Protector).\n"
+                                                 "Inside an any-order group, the next stage is the one after the group,\n"
+                                                 "so a count stage stays visible while the rest of its group finishes.");
                                         ImGui::SetTooltip("%s", tooltip_buffer);
                                     }
 

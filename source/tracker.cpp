@@ -4478,15 +4478,21 @@ static void tracker_update_mirror_stages(TemplateData *td) {
 static int ms_compute_current_stage(MultiStageGoal *goal, std::vector<bool> &base_satisfied) {
     int n = goal->stage_count;
     if (n <= 0) return 0;
-    // Backward propagation of the "complete with next stage" rule.
+    // Backward propagation of the "complete with next stage" rule. A stage inside an any-order group
+    // looks past its own group, so a count stage grouped with another step stays open until the stage
+    // after the group is reached, whichever member of its own group finishes first.
     for (int j = n - 2; j >= 0; j--) {
         if (!goal->stages[j] || !goal->stages[j]->complete_with_next) continue;
-        bool next_done = base_satisfied[j + 1];
-        if (!next_done && !ms_stage_links_next(goal, j)) {
-            int group_first = j + 1, group_last = j + 1;
-            ms_stage_group_range(goal, j + 1, &group_first, &group_last);
-            for (int k = group_first; k <= group_last && !next_done; k++) next_done = base_satisfied[k];
+        int next = j + 1;
+        if (ms_stage_links_next(goal, j)) {
+            ms_stage_group_range(goal, j, nullptr, &next);
+            next++;
         }
+        if (next >= n) continue;
+        int group_first = next, group_last = next;
+        ms_stage_group_range(goal, next, &group_first, &group_last);
+        bool next_done = false;
+        for (int k = group_first; k <= group_last && !next_done; k++) next_done = base_satisfied[k];
         if (next_done) base_satisfied[j] = true;
     }
     for (int j = 0; j < n; j++) {
