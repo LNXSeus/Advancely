@@ -290,11 +290,11 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 #define DEFAULT_DISPLAY_CATEGORY "All Advancements"
 #define DEFAULT_LOCK_CATEGORY_DISPLAY_NAME false // Fixing Display name when changing templates
 
-#define DEFAULT_TRACKER_FONT "Minecraft.ttf" // The overlay also uses this font
+#define DEFAULT_TRACKER_FONT "PixelOperator-Bold.ttf"
 #define DEFAULT_TRACKER_FONT_SIZE 16.0f
 #define DEFAULT_TRACKER_SUB_FONT_SIZE 14.0f // (DEFAULT_TRACKER_FONT_SIZE * 0.875f)
 #define DEFAULT_TRACKER_UI_FONT_SIZE 16.0f
-#define DEFAULT_OVERLAY_FONT "Minecraft.ttf"
+#define DEFAULT_OVERLAY_FONT "PixelOperator-Bold.ttf"
 #define DEFAULT_UI_FONT "Roboto-Regular.ttf"
 #define DEFAULT_UI_FONT_SIZE 16.0f
 #define DEFAULT_ADV_BG_PATH "advancement_background.png"
@@ -334,7 +334,12 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 #define COMPACT_STACK_FACE_SIZE_MIN 8.0f
 #define COMPACT_STACK_FACE_SIZE_MAX 96.0f
 
-#define DEFAULT_OVERLAY_FONT_SIZE 24.0f // Default point size for both overlay text sizes (top bar and rows)
+#define DEFAULT_OVERLAY_FONT_SIZE 24.0f // Default point size for the overlay's top bar text
+#define DEFAULT_OVERLAY_ROW_FONT_SIZE 19.0f // Default point size for the row 2/3 text
+// The overlay's base row positions were tuned for this font at this size; the layout offsets every
+// anchor by how much taller or shorter the chosen fonts are.
+#define OVERLAY_LAYOUT_REF_FONT "Minecraft.ttf"
+#define OVERLAY_LAYOUT_REF_FONT_SIZE 24.0f
 #define OVERLAY_FONT_SIZE_MIN 8.0f
 #define OVERLAY_FONT_SIZE_MAX 96.0f
 

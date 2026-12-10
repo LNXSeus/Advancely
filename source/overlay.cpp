@@ -3296,7 +3296,7 @@ static void overlay_render_compact(Overlay *o, const Tracker *t, const AppSettin
 // Compute the vertical layout (row anchors + window height) from the loaded fonts.
 //
 // The base numbers (47 / 108 / 260 / 420) were tuned for the default Minecraft
-// font at DEFAULT_OVERLAY_FONT_SIZE. Taller text needs more vertical room, so every
+// font at 24 px (OVERLAY_LAYOUT_REF_FONT). Taller text needs more vertical room, so every
 // anchor is offset by the extra line height it must accommodate. The top info bar
 // and the row 2/3 text can use different sizes, so we track two deltas against the
 // reference (default) line height:
@@ -3359,12 +3359,12 @@ static void overlay_compute_layout(Overlay *o, const AppSettings *settings) {
     float top_line_height = (float) TTF_GetFontHeight(o->font_top);
     float row_line_height = (float) TTF_GetFontHeight(o->font);
 
-    // Self-calibrate the reference against the bundled default font at the same
-    // base size, so the anchoring stays correct even if the default font changes.
+    // Measured from the font the base numbers were tuned for, never from the default font, so
+    // changing the default doesn't move the stock layout.
     float ref_line_height = row_line_height;
     char ref_font_path[1024];
-    snprintf(ref_font_path, sizeof(ref_font_path), "%s/fonts/%s", get_resources_path(), DEFAULT_OVERLAY_FONT);
-    TTF_Font *ref_font = TTF_OpenFont(ref_font_path, DEFAULT_OVERLAY_FONT_SIZE);
+    snprintf(ref_font_path, sizeof(ref_font_path), "%s/fonts/%s", get_resources_path(), OVERLAY_LAYOUT_REF_FONT);
+    TTF_Font *ref_font = TTF_OpenFont(ref_font_path, OVERLAY_LAYOUT_REF_FONT_SIZE);
     if (ref_font) {
         ref_line_height = (float) TTF_GetFontHeight(ref_font);
         TTF_CloseFont(ref_font);

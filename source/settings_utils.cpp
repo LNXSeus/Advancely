@@ -1252,7 +1252,7 @@ void settings_set_defaults(AppSettings *settings) {
     strncpy(settings->overlay_font_name, DEFAULT_OVERLAY_FONT, sizeof(settings->overlay_font_name) - 1);
     settings->overlay_font_name[sizeof(settings->overlay_font_name) - 1] = '\0';
     settings->overlay_progress_font_size = DEFAULT_OVERLAY_FONT_SIZE;
-    settings->overlay_row_font_size = DEFAULT_OVERLAY_FONT_SIZE;
+    settings->overlay_row_font_size = DEFAULT_OVERLAY_ROW_FONT_SIZE;
 
     // Default Geometry
     WindowRect default_window = {DEFAULT_WINDOW_POS, DEFAULT_WINDOW_POS, DEFAULT_WINDOW_SIZE, DEFAULT_WINDOW_SIZE};
@@ -2010,7 +2010,7 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
         if (overlay_row_font_size && cJSON_IsNumber(overlay_row_font_size)) {
             settings->overlay_row_font_size = (float) overlay_row_font_size->valuedouble;
         } else {
-            settings->overlay_row_font_size = DEFAULT_OVERLAY_FONT_SIZE;
+            settings->overlay_row_font_size = DEFAULT_OVERLAY_ROW_FONT_SIZE;
             defaults_were_used = true;
         }
         if (settings->overlay_row_font_size < OVERLAY_FONT_SIZE_MIN)

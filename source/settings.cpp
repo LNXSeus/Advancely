@@ -6098,7 +6098,7 @@ settings_tooltip(tooltip_buffer); \
                         snprintf(tooltip_buffer, sizeof(tooltip_buffer),
                                  "Font size for the item text under rows 2 and 3 (name and progress).\n"
                                  "A larger size increases the overlay window height to fit the taller text.\n"
-                                 "Default: %.0f px.", DEFAULT_OVERLAY_FONT_SIZE);
+                                 "Default: %.0f px.", DEFAULT_OVERLAY_ROW_FONT_SIZE);
                         settings_tooltip(tooltip_buffer);
                     }
                 } // End of belt/page font + text-size controls (hidden in Compact mode)

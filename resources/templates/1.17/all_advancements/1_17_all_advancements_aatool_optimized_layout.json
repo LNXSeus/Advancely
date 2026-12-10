@@ -81,10 +81,6 @@
 		"icon_pos":	{
 			"x":	840,
 			"y":	0
-		},
-		"text_pos":	{
-			"x":	859,
-			"y":	100
 		}
 	},
 	"advancement.minecraft.story.shiny_gear":	{
@@ -151,30 +147,18 @@
 		"icon_pos":	{
 			"x":	120,
 			"y":	125
-		},
-		"text_pos":	{
-			"x":	122,
-			"y":	225
 		}
 	},
 	"advancement.minecraft.nether.return_to_sender":	{
 		"icon_pos":	{
 			"x":	360,
 			"y":	375
-		},
-		"text_pos":	{
-			"x":	376,
-			"y":	475
 		}
 	},
 	"advancement.minecraft.nether.use_lodestone":	{
 		"icon_pos":	{
 			"x":	720,
 			"y":	375
-		},
-		"text_pos":	{
-			"x":	722,
-			"y":	475
 		}
 	},
 	"advancement.minecraft.nether.charge_respawn_anchor":	{
@@ -247,20 +231,12 @@
 		"icon_pos":	{
 			"x":	600,
 			"y":	375
-		},
-		"text_pos":	{
-			"x":	616,
-			"y":	475
 		}
 	},
 	"advancement.minecraft.nether.fast_travel":	{
 		"icon_pos":	{
 			"x":	480,
 			"y":	375
-		},
-		"text_pos":	{
-			"x":	485,
-			"y":	475
 		}
 	},
 	"advancement.minecraft.nether.brew_potion":	{
@@ -466,10 +442,6 @@
 		"icon_pos":	{
 			"x":	0,
 			"y":	125
-		},
-		"text_pos":	{
-			"x":	10,
-			"y":	225
 		}
 	},
 	"advancement.minecraft.end.enter_end_gateway":	{
@@ -506,10 +478,6 @@
 		"icon_pos":	{
 			"x":	840,
 			"y":	500
-		},
-		"text_pos":	{
-			"x":	846,
-			"y":	600
 		}
 	},
 	"advancement.minecraft.end.elytra":	{
@@ -528,10 +496,6 @@
 		"icon_pos":	{
 			"x":	960,
 			"y":	0
-		},
-		"text_pos":	{
-			"x":	963,
-			"y":	100
 		}
 	},
 	"advancement.minecraft.husbandry.root":	{
@@ -604,10 +568,6 @@
 		"icon_pos":	{
 			"x":	960,
 			"y":	125
-		},
-		"text_pos":	{
-			"x":	957,
-			"y":	225
 		}
 	},
 	"advancement.minecraft.husbandry.safely_harvest_honey":	{
@@ -1445,40 +1405,24 @@
 		"icon_pos":	{
 			"x":	720,
 			"y":	250
-		},
-		"text_pos":	{
-			"x":	736,
-			"y":	350
 		}
 	},
 	"advancement.minecraft.adventure.trade":	{
 		"icon_pos":	{
 			"x":	240,
 			"y":	125
-		},
-		"text_pos":	{
-			"x":	239,
-			"y":	225
 		}
 	},
 	"advancement.minecraft.adventure.two_birds_one_arrow":	{
 		"icon_pos":	{
 			"x":	960,
 			"y":	250
-		},
-		"text_pos":	{
-			"x":	966,
-			"y":	350
 		}
 	},
 	"advancement.minecraft.adventure.arbalistic":	{
 		"icon_pos":	{
 			"x":	840,
 			"y":	250
-		},
-		"text_pos":	{
-			"x":	846,
-			"y":	350
 		}
 	},
 	"advancement.minecraft.adventure.honey_block_slide":	{
@@ -1509,10 +1453,6 @@
 		"icon_pos":	{
 			"x":	840,
 			"y":	125
-		},
-		"text_pos":	{
-			"x":	838,
-			"y":	225
 		}
 	},
 	"advancement.minecraft.adventure.voluntary_exile":	{
@@ -1555,10 +1495,6 @@
 		"icon_pos":	{
 			"x":	480,
 			"y":	250
-		},
-		"text_pos":	{
-			"x":	512,
-			"y":	350
 		}
 	},
 	"advancement.minecraft.adventure.summon_iron_golem":	{
@@ -2377,30 +2313,18 @@
 		"icon_pos":	{
 			"x":	960,
 			"y":	500
-		},
-		"text_pos":	{
-			"x":	971,
-			"y":	600
 		}
 	},
 	"advancement.minecraft.adventure.spyglass_at_ghast":	{
 		"icon_pos":	{
 			"x":	240,
 			"y":	375
-		},
-		"text_pos":	{
-			"x":	243,
-			"y":	475
 		}
 	},
 	"advancement.minecraft.adventure.spyglass_at_parrot":	{
 		"icon_pos":	{
 			"x":	480,
 			"y":	125
-		},
-		"text_pos":	{
-			"x":	497,
-			"y":	225
 		}
 	},
 	"advancement.minecraft.adventure.lightning_rod_with_villager_no_fire":	{

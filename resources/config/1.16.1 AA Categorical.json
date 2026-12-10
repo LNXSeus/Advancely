@@ -17,7 +17,7 @@
 		"overlay_clear_animation":	-1,
 		"overlay_page_interval":	10,
 		"overlay_progress_font_size":	40,
-		"overlay_row_font_size":	20
+		"overlay_row_font_size":	19
 	},
 	"visuals":	{
 		"tracker_shared_icon_size":	24,
