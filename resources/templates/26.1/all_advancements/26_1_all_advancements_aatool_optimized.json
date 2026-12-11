@@ -1394,25 +1394,6 @@
 		}
 	},
 	"stats":	{
-		"stat:times_brushed":	{
-			"icon":	"items/brush_1.20.2.png",
-			"hidden":	true,
-			"root_name":	"minecraft:used/minecraft:brush",
-			"target":	-1,
-			"linked_goals":	[{
-					"root_name":	"minecraft:adventure/brush_armadillo"
-				}, {
-					"root_name":	"minecraft:adventure/craft_decorated_pot_using_only_sherds"
-				}, {
-					"root_name":	"minecraft:husbandry/remove_wolf_armor"
-				}, {
-					"root_name":	"minecraft:husbandry/repair_wolf_armor"
-				}, {
-					"root_name":	"ms_goal:wayfinder"
-				}, {
-					"root_name":	"ms_goal:sniffers"
-				}]
-		},
 		"stat:gold_blocks_picked_up":	{
 			"icon":	"blocks/Block_of_Gold_JE6_BE3.png",
 			"root_name":	"stat:gold_blocks_picked_up",
@@ -1462,29 +1443,6 @@
 					"root_name":	"minecraft:crafted/minecraft:golden_spear"
 				}],
 			"formula":	"(A - B + 9 * (C - D - E) - 3 * F - 5 * G - 8 * H - 7 * I - 4 * J - 8 * K / 9 - 8 * L - M) / 9"
-		},
-		"stat:chests_opened":	{
-			"icon":	"blocks/Chest_(S)_JE2.png",
-			"hidden":	true,
-			"root_name":	"minecraft:custom/minecraft:open_chest",
-			"target":	-1,
-			"linked_goals":	[{
-					"root_name":	"ms_goal:snout"
-				}, {
-					"root_name":	"ms_goal:rib"
-				}, {
-					"root_name":	"ms_goal:ward"
-				}, {
-					"root_name":	"ms_goal:silence"
-				}, {
-					"root_name":	"ms_goal:vex"
-				}, {
-					"root_name":	"ms_goal:spire"
-				}, {
-					"root_name":	"ms_goal:netherite",
-					"stage_id":	"1",
-					"type":	"multi_stage"
-				}]
 		},
 		"trim_sub_stats":	{
 			"icon":	"items/silence_armor_trim_smithing_template_1.20.2.png",
@@ -1561,6 +1519,116 @@
 							"root_name":	"ms_goal:silence",
 							"type":	"multi_stage"
 						}]
+				}
+			}
+		},
+		"stat:post_run_general":	{
+			"icon":	"items/map_filled_1.0.png",
+			"in_2nd_row":	true,
+			"post_run_stat":	true,
+			"criteria":	{
+				"calc:km_flown":	{
+					"icon":	"items/firework_rocket_1.20.2.png",
+					"target":	-1,
+					"calculated":	true,
+					"ingredients":	[{
+							"id":	"A",
+							"root_name":	"minecraft:custom/minecraft:aviate_one_cm"
+						}],
+					"formula":	"A / 100000"
+				},
+				"minecraft:used/minecraft:bread":	{
+					"icon":	"items/bread_1.20.2.png",
+					"target":	-1
+				},
+				"minecraft:custom/minecraft:enchant_item":	{
+					"icon":	"items/Enchanted_Book_unoptimized.gif",
+					"target":	-1
+				},
+				"minecraft:used/minecraft:ender_pearl":	{
+					"icon":	"items/ender_pearl_1.20.2.png",
+					"target":	-1
+				},
+				"calc:temples":	{
+					"icon":	"blocks/TNT_JE3_BE2.png",
+					"target":	-1,
+					"calculated":	true,
+					"ingredients":	[{
+							"id":	"A",
+							"root_name":	"minecraft:mined/minecraft:tnt"
+						}],
+					"formula":	"A / 9"
+				},
+				"minecraft:custom/minecraft:open_chest":	{
+					"icon":	"blocks/Chest_(S)_JE2.png",
+					"target":	-1
+				},
+				"minecraft:used/minecraft:brush":	{
+					"icon":	"items/brush_1.20.2.png",
+					"target":	-1
+				}
+			}
+		},
+		"stat:post_run_kills":	{
+			"icon":	"items/diamond_sword_20w14infinite.png",
+			"in_2nd_row":	true,
+			"post_run_stat":	true,
+			"criteria":	{
+				"minecraft:killed/minecraft:creeper":	{
+					"icon":	"monsters/creeper.png",
+					"target":	-1
+				},
+				"minecraft:killed/minecraft:drowned":	{
+					"icon":	"monsters/drowned.png",
+					"target":	-1
+				},
+				"minecraft:killed/minecraft:wither_skeleton":	{
+					"icon":	"monsters/wither_skeleton.png",
+					"target":	-1
+				},
+				"calc:fish":	{
+					"icon":	"items/cod_1.13.png",
+					"target":	-1,
+					"calculated":	true,
+					"ingredients":	[{
+							"id":	"A",
+							"root_name":	"minecraft:killed/minecraft:cod"
+						}, {
+							"id":	"B",
+							"root_name":	"minecraft:killed/minecraft:salmon"
+						}],
+					"formula":	"A + B"
+				},
+				"minecraft:killed/minecraft:phantom":	{
+					"icon":	"monsters/phantom.png",
+					"target":	-1
+				}
+			}
+		},
+		"stat:post_run_mined":	{
+			"icon":	"items/diamond_pickaxe_1.20.2.png",
+			"in_2nd_row":	true,
+			"post_run_stat":	true,
+			"criteria":	{
+				"minecraft:mined/minecraft:netherrack":	{
+					"icon":	"blocks/Netherrack_JE4_BE2.png",
+					"target":	-1
+				},
+				"minecraft:mined/minecraft:ancient_debris":	{
+					"icon":	"blocks/Ancient_Debris_JE1_BE1.png",
+					"target":	-1
+				},
+				"minecraft:mined/minecraft:ender_chest":	{
+					"icon":	"blocks/Ender_Chest.png",
+					"target":	-1
+				},
+				"minecraft:mined/minecraft:lectern":	{
+					"icon":	"blocks/Lectern_JE2_BE1.png",
+					"target":	-1
+				},
+				"minecraft:picked_up/minecraft:sugar_cane":	{
+					"icon":	"blocks/Sugar_Cane.png",
+					"target":	-1
 				}
 			}
 		}

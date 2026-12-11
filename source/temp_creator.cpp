@@ -15272,7 +15272,10 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                             snprintf(post_run_tooltip_buffer, sizeof(post_run_tooltip_buffer),
                                      "Shows this %s's raw value only once the run is completed.\n"
                                      "Never counts towards progress and can't be linked to goals.\n"
-                                     "Gets its own section in the automatic tracker layout.",
+                                     "Gets its own section in the automatic tracker layout.\n"
+                                     "Ticking this also ticks 'Row 2', so it alternates with the\n"
+                                     "supporters on the overlay instead of making the 3rd row scroll.\n"
+                                     "Sub-stats of a post-run stat never appear in the overlay's 1st row.",
                                      stat_cat.is_simple_stat ? "stat" : "multi-stat");
                             ImGui::SetTooltip("%s", post_run_tooltip_buffer);
                         }

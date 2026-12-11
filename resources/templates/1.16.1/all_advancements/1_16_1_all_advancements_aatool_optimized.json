@@ -1037,6 +1037,108 @@
 					"root_name":	"minecraft:crafted/minecraft:tnt"
 				}],
 			"formula":	"A + D - B - C"
+		},
+		"stat:post_run_general":	{
+			"icon":	"items/map_filled_1.0.png",
+			"in_2nd_row":	true,
+			"post_run_stat":	true,
+			"criteria":	{
+				"calc:km_flown":	{
+					"icon":	"items/firework_rocket_1.20.2.png",
+					"target":	-1,
+					"calculated":	true,
+					"ingredients":	[{
+							"id":	"A",
+							"root_name":	"minecraft:custom/minecraft:aviate_one_cm"
+						}],
+					"formula":	"A / 100000"
+				},
+				"minecraft:used/minecraft:bread":	{
+					"icon":	"items/bread_1.20.2.png",
+					"target":	-1
+				},
+				"minecraft:custom/minecraft:enchant_item":	{
+					"icon":	"items/Enchanted_Book_unoptimized.gif",
+					"target":	-1
+				},
+				"minecraft:used/minecraft:ender_pearl":	{
+					"icon":	"items/ender_pearl_1.20.2.png",
+					"target":	-1
+				},
+				"calc:temples":	{
+					"icon":	"blocks/TNT_JE3_BE2.png",
+					"target":	-1,
+					"calculated":	true,
+					"ingredients":	[{
+							"id":	"A",
+							"root_name":	"minecraft:mined/minecraft:tnt"
+						}],
+					"formula":	"A / 9"
+				}
+			}
+		},
+		"stat:post_run_kills":	{
+			"icon":	"items/diamond_sword_20w14infinite.png",
+			"in_2nd_row":	true,
+			"post_run_stat":	true,
+			"criteria":	{
+				"minecraft:killed/minecraft:creeper":	{
+					"icon":	"monsters/creeper.png",
+					"target":	-1
+				},
+				"minecraft:killed/minecraft:drowned":	{
+					"icon":	"monsters/drowned.png",
+					"target":	-1
+				},
+				"minecraft:killed/minecraft:wither_skeleton":	{
+					"icon":	"monsters/wither_skeleton.png",
+					"target":	-1
+				},
+				"calc:fish":	{
+					"icon":	"items/cod_1.13.png",
+					"target":	-1,
+					"calculated":	true,
+					"ingredients":	[{
+							"id":	"A",
+							"root_name":	"minecraft:killed/minecraft:cod"
+						}, {
+							"id":	"B",
+							"root_name":	"minecraft:killed/minecraft:salmon"
+						}],
+					"formula":	"A + B"
+				},
+				"minecraft:killed/minecraft:phantom":	{
+					"icon":	"monsters/phantom.png",
+					"target":	-1
+				}
+			}
+		},
+		"stat:post_run_mined":	{
+			"icon":	"items/diamond_pickaxe_1.20.2.png",
+			"in_2nd_row":	true,
+			"post_run_stat":	true,
+			"criteria":	{
+				"minecraft:mined/minecraft:netherrack":	{
+					"icon":	"blocks/Netherrack_JE4_BE2.png",
+					"target":	-1
+				},
+				"minecraft:mined/minecraft:ancient_debris":	{
+					"icon":	"blocks/Ancient_Debris_JE1_BE1.png",
+					"target":	-1
+				},
+				"minecraft:mined/minecraft:ender_chest":	{
+					"icon":	"blocks/Ender_Chest.png",
+					"target":	-1
+				},
+				"minecraft:mined/minecraft:lectern":	{
+					"icon":	"blocks/Lectern_JE2_BE1.png",
+					"target":	-1
+				},
+				"minecraft:picked_up/minecraft:sugar_cane":	{
+					"icon":	"blocks/Sugar_Cane.png",
+					"target":	-1
+				}
+			}
 		}
 	},
 	"unlocks":	[],
