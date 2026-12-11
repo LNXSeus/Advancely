@@ -1005,7 +1005,7 @@ static void render_support_pitch(float wrap_width) {
     ImGui::PopTextWrapPos();
     ImGui::Spacing();
 
-    if (ImGui::Button("Support Advancely!")) {
+    if (support_advancely_button("Support Advancely!")) {
         SDL_OpenURL("https://streamlabs.com/lnxseus/tip");
     }
     if (ImGui::IsItemHovered()) {

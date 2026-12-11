@@ -24,6 +24,7 @@
 #include <cstring> // For memcmp on simple sub-structs
 #include <cctype> // For tolower() in preset-name comparison
 #include <cstdio> // For remove() when deleting preset files
+#include <cmath>
 
 #include "logger.h"
 
@@ -1340,6 +1341,80 @@ static float settings_bottom_row_width(bool has_unsaved_changes, bool show_appli
     add_item("Support Advancely!", true);
     add_item("Report Issue", true);
     return width + style.ItemSpacing.x * (float) (item_count - 1);
+}
+
+bool support_advancely_button(const char *label) {
+    // Pulse value that swings smoothly between 0 and 1 (1.8f sets the speed)
+    const float time = (float) ImGui::GetTime();
+    const float pulse = 0.5f + 0.5f * sinf(time * 1.8f);
+
+    // Warm gold/orange button whose fill brightens and dims with the pulse, dark text for contrast
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.86f + 0.10f * pulse, 0.46f + 0.10f * pulse, 0.10f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 0.64f, 0.22f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.78f, 0.38f, 0.06f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.12f, 0.06f, 0.02f, 1.0f));
+    bool clicked = ImGui::Button(label);
+    ImGui::PopStyleColor(4);
+
+    // The effects below are drawn on top of the finished button, using its on-screen rectangle
+    ImDrawList *draw_list = ImGui::GetWindowDrawList();
+    ImVec2 min = ImGui::GetItemRectMin();
+    ImVec2 max = ImGui::GetItemRectMax();
+    float rounding = ImGui::GetStyle().FrameRounding;
+
+    // Glow outline just outside the button, its opacity following the pulse
+    draw_list->AddRect(ImVec2(min.x - 2.0f, min.y - 2.0f), ImVec2(max.x + 2.0f, max.y + 2.0f),
+                       IM_COL32(255, 200, 80, (int) (60.0f + 120.0f * pulse)), rounding + 2.0f, 0, 3.5f);
+
+    // Shine sweep: every `period` seconds a light streak crosses the button in `sweep_duration` seconds,
+    // the rest of the time nothing extra is drawn
+    const float period = 4.5f;
+    const float sweep_duration = 1.6f;
+    float phase = fmodf(time, period);
+    if (phase < sweep_duration) {
+        // Streak width scales with the button height, and skew is how far its top leans right and its
+        // bottom leans left (the tilt). x is its centre, moving from just left of the button to just
+        // right of it so it enters and leaves fully
+        float band = (max.y - min.y) * 1.4f;
+        float skew = (max.y - min.y) * 0.35f;
+        float travel = band + skew;
+        float x = min.x - travel + ((max.x - min.x) + 2.0f * travel) * (phase / sweep_duration);
+        float half = band * 0.5f;
+        ImU32 clear = IM_COL32(255, 255, 255, 0);
+        ImU32 bright = IM_COL32(255, 255, 255, 110);
+
+        // Draws one slanted quad with its own colour per corner (top-left, top-right, bottom-right,
+        // bottom-left), since ImGui's gradient rectangle can only be axis-aligned
+        ImVec2 white_uv = ImGui::GetFontTexUvWhitePixel();
+        auto gradient_quad = [&](ImVec2 tl, ImVec2 tr, ImVec2 br, ImVec2 bl,
+                                 ImU32 c_tl, ImU32 c_tr, ImU32 c_br, ImU32 c_bl) {
+            draw_list->PrimReserve(6, 4);
+            ImDrawIdx base = (ImDrawIdx) draw_list->_VtxCurrentIdx;
+            draw_list->PrimWriteVtx(tl, white_uv, c_tl);
+            draw_list->PrimWriteVtx(tr, white_uv, c_tr);
+            draw_list->PrimWriteVtx(br, white_uv, c_br);
+            draw_list->PrimWriteVtx(bl, white_uv, c_bl);
+            draw_list->PrimWriteIdx(base);
+            draw_list->PrimWriteIdx((ImDrawIdx) (base + 1));
+            draw_list->PrimWriteIdx((ImDrawIdx) (base + 2));
+            draw_list->PrimWriteIdx(base);
+            draw_list->PrimWriteIdx((ImDrawIdx) (base + 2));
+            draw_list->PrimWriteIdx((ImDrawIdx) (base + 3));
+        };
+
+        // Clip to the button so the streak never spills outside it, then draw two tilted gradient
+        // halves (transparent -> bright -> transparent) to form one soft streak
+        draw_list->PushClipRect(min, max, true);
+        gradient_quad(ImVec2(x - half + skew, min.y), ImVec2(x + skew, min.y),
+                      ImVec2(x - skew, max.y), ImVec2(x - half - skew, max.y),
+                      clear, bright, bright, clear);
+        gradient_quad(ImVec2(x + skew, min.y), ImVec2(x + half + skew, min.y),
+                      ImVec2(x + half - skew, max.y), ImVec2(x - skew, max.y),
+                      bright, clear, clear, bright);
+        draw_list->PopClipRect();
+    }
+
+    return clicked;
 }
 
 static bool path_ends_in_saves_folder(const char *path) {
@@ -9287,7 +9362,7 @@ settings_tooltip(tooltip_buffer); \
 
     ImGui::SameLine();
 
-    if (ImGui::Button("Support Advancely!")) {
+    if (support_advancely_button("Support Advancely!")) {
         open_content("https://streamlabs.com/lnxseus/tip");
     }
 

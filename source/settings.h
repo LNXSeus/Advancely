@@ -35,6 +35,14 @@ struct AppSettings;
 void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto_font, Tracker *t,
                          ForceOpenReason *force_open_reason, bool *p_temp_creator_open);
 
+/**
+ * @brief Draws the "Support Advancely" button with a pulsing warm fill, glow outline and periodic shine.
+ *
+ * @param label The button label.
+ * @return true when the button was clicked.
+ */
+bool support_advancely_button(const char *label);
+
 
 #ifdef __cplusplus
 }
