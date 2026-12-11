@@ -7746,6 +7746,16 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
             editing_template = false;
         }
 
+        if (editing_template &&
+            (selected_lang_flag != app_settings->lang_flag || selected_layout_flag != app_settings->layout_flag)) {
+            selected_lang_flag = app_settings->lang_flag;
+            selected_layout_flag = app_settings->layout_flag;
+            if (load_template_for_editing(creator_version_str, selected_template_info, selected_lang_flag,
+                                          selected_layout_flag, current_template_data, status_message)) {
+                saved_template_data = current_template_data;
+            }
+        }
+
         // On first open, synchronize with the main app settings
         strncpy(creator_version_str, app_settings->version_str, sizeof(creator_version_str) - 1);
         creator_version_str[sizeof(creator_version_str) - 1] = '\0';
