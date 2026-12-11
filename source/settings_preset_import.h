@@ -169,7 +169,7 @@ typedef enum {
     X("visuals.compact_panel_goal_icon", PRESET_GROUP_OVERLAY, "Compact Panel: Show Goal Icon", 0, NULL) \
     X("visuals.compact_panel_text_align", PRESET_GROUP_OVERLAY, "Compact Panel: Text Alignment", 0, \
       "Left|Center|Right") \
-    X("visuals.compact_stack_types|visuals.compact_stack_items", PRESET_GROUP_OVERLAY, "Compact Stack: Content", 0, \
+    X("visuals.compact_stack_types|visuals.compact_stack_items|visuals.compact_stack_customized", PRESET_GROUP_OVERLAY, "Compact Stack: Content", 0, \
       NULL) \
     X("visuals.compact_stack_pop_on_progress", PRESET_GROUP_OVERLAY, "Compact Stack: Pop On Count", 0, NULL) \
     X("visuals.compact_show_completion_markers", PRESET_GROUP_OVERLAY, "Compact Stack: Show Completion Markers", 0, \

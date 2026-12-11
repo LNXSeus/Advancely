@@ -18127,7 +18127,10 @@ bool tracker_load_and_parse_data(Tracker *t, AppSettings *settings) {
     // An untouched Compact panel follows the template: its stock entry becomes the progress text
     // counter when the template has a custom, labelled run completion rule. Persisted right away,
     // since the overlay process reads its settings from the file.
-    if (settings_default_compact_progress_text(settings, t->template_data))
+    // The same for an untouched pop-out stack: every complex advancement of the template is selected.
+    bool compact_defaults_changed = settings_default_compact_progress_text(settings, t->template_data);
+    if (settings_default_compact_stack_complex(settings, t->template_data)) compact_defaults_changed = true;
+    if (compact_defaults_changed)
         settings_save(settings, t->template_data, SAVE_CONTEXT_ALL);
 
     // Detect and flag criteria that are shared between multiple advancements

@@ -911,6 +911,8 @@ struct AppSettings {
     bool compact_stack_type[COMPACT_COUNTER_TYPE_COUNT]; // Which whole-section types may pop into the stack.
     CompactCycleItem compact_stack_items[MAX_COMPACT_CYCLE_ITEMS]; // Individual goals allowed into the stack by name.
     int compact_stack_item_count; // Number of valid entries in compact_stack_items.
+    bool compact_stack_customized; // Set once the user edits the Stack Content selection; until then
+    // settings_default_compact_stack_complex keeps every complex advancement of the template selected.
     // Per-type pop trigger: true pops the type on every progress increment, false only on completion.
     // Only meaningful for the counting types (stats, sub-stats, custom, multi-stage, counters); the
     // rest have nothing but a done flag and always pop on completion.
@@ -1222,6 +1224,13 @@ void settings_compact_cycle_order_normalize(AppSettings *settings);
 // selection was changed (the caller persists it). Shared by the tracker (on template load) and the
 // settings window (so the dropdown shows the same default the overlay uses).
 bool settings_default_compact_progress_text(AppSettings *settings, const TemplateData *td);
+
+// Keeps the stock Stack Content selection template-driven: while the user has never edited it
+// (compact_stack_customized off), every complex advancement (achievement) the template shows is
+// selected, so together with the Simple Advancements type any advancement progress pops. Returns true
+// when the selection was changed (the caller persists it). Shared by the tracker (on template load) and
+// the settings window (so the dropdown shows the same default the overlay uses).
+bool settings_default_compact_stack_complex(AppSettings *settings, const TemplateData *td);
 
 /**
  * @brief Returns the owner UUID assigned to an advancement, or NULL if unassigned.

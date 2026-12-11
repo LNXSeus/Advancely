@@ -155,6 +155,7 @@ static bool compact_cycle_different(const AppSettings *a, const AppSettings *b) 
 // True if the two Compact pop-out-stack selections differ (which types may pop, what makes each type
 // pop, and which individual goals are whitelisted, in order). Used by both settings-diff functions below.
 static bool compact_stack_different(const AppSettings *a, const AppSettings *b) {
+    if (a->compact_stack_customized != b->compact_stack_customized) return true;
     for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++) {
         if (a->compact_stack_type[i] != b->compact_stack_type[i]) return true;
         if (a->compact_stack_pop_on_progress[i] != b->compact_stack_pop_on_progress[i]) return true;
@@ -5463,6 +5464,10 @@ settings_tooltip(tooltip_buffer); \
                     } else {
                         settings_prune_compact_stack_items(&temp_settings, sctd);
                         settings_prune_compact_stack_items(&saved_settings, sctd);
+                        // Same template-driven default the tracker applied on load (every complex
+                        // advancement selected), on both copies so it never registers as unsaved.
+                        settings_default_compact_stack_complex(&temp_settings, sctd);
+                        settings_default_compact_stack_complex(&saved_settings, sctd);
 
                         MC_Version sver = settings_get_version_from_string(temp_settings.version_str);
                         bool smodern = (sver >= MC_VERSION_1_12);
@@ -5518,9 +5523,17 @@ settings_tooltip(tooltip_buffer); \
                             temp_settings.compact_stack_items,
                             &temp_settings.compact_stack_item_count
                         };
+                        // Any edit to the selection marks it customized, which stops the
+                        // template-driven default from touching it again.
+                        bool stack_types_before[COMPACT_COUNTER_TYPE_COUNT];
+                        memcpy(stack_types_before, temp_settings.compact_stack_type, sizeof(stack_types_before));
+                        int stack_items_before = temp_settings.compact_stack_item_count;
                         compact_selection_ui("stack", sctd, scc, smodern, sver, "Stack Goal Types", stack_tgt,
                                              &s_stack_type_anchor, s_stack_item_anchor, false,
                                              &temp_settings, nullptr, nullptr);
+                        if (memcmp(stack_types_before, temp_settings.compact_stack_type, sizeof(stack_types_before)) != 0 ||
+                            stack_items_before != temp_settings.compact_stack_item_count)
+                            temp_settings.compact_stack_customized = true;
 
                         // Per-type pop trigger. Only the counting types can pop mid-progress, so the
                         // rest (advancements, recipes, unlocks, criteria) are left out: they have

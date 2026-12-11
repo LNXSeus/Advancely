@@ -8,6 +8,7 @@
 	"category_display_name":	"All Advancements",
 	"general":	{
 		"enable_overlay":	true,
+		"overlay_render_mode":	0,
 		"overlay_row_font_size":	20
 	},
 	"visuals":	{

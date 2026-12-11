@@ -11,6 +11,7 @@
 #include <climits>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 #include "settings_utils.h"
 
@@ -742,6 +743,48 @@ bool settings_default_compact_progress_text(AppSettings *settings, const Templat
     return true;
 }
 
+bool settings_default_compact_stack_complex(AppSettings *settings, const TemplateData *td) {
+    if (!settings || !td || settings->compact_stack_customized) return false;
+
+    // Every complex (non-recipe) advancement the stack can show, with the same rule
+    // prune_compact_items uses, so the prune never fights this default
+    std::vector<const char *> wanted;
+    for (int i = 0; i < td->advancement_count; i++) {
+        const TrackableCategory *a = td->advancements[i];
+        if (a && !a->is_recipe && a->criteria_count > 0 && adv_has_shown_criterion(a, settings))
+            wanted.push_back(a->root_name);
+    }
+
+    // Already exactly that set, in that order: nothing to do
+    std::vector<const char *> current;
+    for (int i = 0; i < settings->compact_stack_item_count; i++)
+        if (settings->compact_stack_items[i].kind == COMPACT_COUNTER_CRITERIA)
+            current.push_back(settings->compact_stack_items[i].root_name);
+    if (current.size() == wanted.size()) {
+        bool same = true;
+        for (size_t i = 0; i < wanted.size() && same; i++)
+            if (strcmp(current[i], wanted[i]) != 0) same = false;
+        if (same) return false;
+    }
+
+    // Rebuild: keep every other kind's items, then append the complex advancements
+    int kept = 0;
+    for (int i = 0; i < settings->compact_stack_item_count; i++) {
+        if (settings->compact_stack_items[i].kind == COMPACT_COUNTER_CRITERIA) continue;
+        if (kept != i) settings->compact_stack_items[kept] = settings->compact_stack_items[i];
+        kept++;
+    }
+    for (size_t i = 0; i < wanted.size() && kept < MAX_COMPACT_CYCLE_ITEMS; i++) {
+        CompactCycleItem *ci = &settings->compact_stack_items[kept++];
+        ci->kind = COMPACT_COUNTER_CRITERIA;
+        strncpy(ci->root_name, wanted[i], sizeof(ci->root_name) - 1);
+        ci->root_name[sizeof(ci->root_name) - 1] = '\0';
+        ci->order = 0;
+    }
+    settings->compact_stack_item_count = kept;
+    return true;
+}
+
 bool compact_type_has_progress(OverlayCompactCounterType kind) {
     return kind == COMPACT_COUNTER_STATS || kind == COMPACT_COUNTER_SUB_STATS ||
            kind == COMPACT_COUNTER_CUSTOM || kind == COMPACT_COUNTER_MULTISTAGE ||
@@ -1156,6 +1199,7 @@ void settings_set_defaults(AppSettings *settings) {
     for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++) settings->compact_stack_type[i] = false;
     settings->compact_stack_type[COMPACT_COUNTER_ADVANCEMENTS] = true; // Advancement completions pop by default
     settings->compact_stack_item_count = 0;
+    settings->compact_stack_customized = false; // Complex advancements are added per template
     for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++)
         settings->compact_stack_pop_on_progress[i] = DEFAULT_COMPACT_STACK_POP_ON_PROGRESS;
     settings->compact_show_completion_markers = DEFAULT_COMPACT_SHOW_COMPLETION_MARKERS;
@@ -2583,6 +2627,20 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
             }
         }
 
+        // Whether the user has edited the Stack Content selection. A settings.json from before this key
+        // existed counts as customized when its selection is anything but the old stock one (only the
+        // Advancements type, no individual goals), so an existing choice is never overwritten.
+        const cJSON *compact_stack_customized = cJSON_GetObjectItem(visual_settings, "compact_stack_customized");
+        if (compact_stack_customized && cJSON_IsBool(compact_stack_customized)) {
+            settings->compact_stack_customized = cJSON_IsTrue(compact_stack_customized);
+        } else {
+            bool stock = settings->compact_stack_item_count == 0;
+            for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT && stock; i++)
+                if (settings->compact_stack_type[i] != (i == COMPACT_COUNTER_ADVANCEMENTS)) stock = false;
+            settings->compact_stack_customized = !stock;
+            defaults_were_used = true;
+        }
+
         // Which types pop on every progress increment (the rest only pop when a goal completes).
         // Stored like compact_stack_types: the array lists the enabled type indices, so an absent key
         // falls back to the default instead of reading as "none enabled".
@@ -3270,6 +3328,7 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
         for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++) settings->compact_stack_type[i] = false;
         settings->compact_stack_type[COMPACT_COUNTER_ADVANCEMENTS] = true;
         settings->compact_stack_item_count = 0;
+        settings->compact_stack_customized = false;
         for (int i = 0; i < COMPACT_COUNTER_TYPE_COUNT; i++)
             settings->compact_stack_pop_on_progress[i] = DEFAULT_COMPACT_STACK_POP_ON_PROGRESS;
         settings->compact_show_completion_markers = DEFAULT_COMPACT_SHOW_COMPLETION_MARKERS;
@@ -4164,6 +4223,10 @@ static void settings_fill_json(cJSON *root, const AppSettings *settings, const T
                 cJSON_AddItemToArray(compact_stack_types_array, cJSON_CreateNumber(i));
         }
         cJSON_AddItemToObject(visuals_obj, "compact_stack_types", compact_stack_types_array);
+
+        cJSON_DeleteItemFromObject(visuals_obj, "compact_stack_customized");
+        cJSON_AddItemToObject(visuals_obj, "compact_stack_customized",
+                              cJSON_CreateBool(settings->compact_stack_customized));
 
         cJSON_DeleteItemFromObject(visuals_obj, "compact_stack_items");
         cJSON *compact_stack_items_array = cJSON_CreateArray();
