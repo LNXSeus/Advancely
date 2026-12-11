@@ -15260,7 +15260,10 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                 post_run_confirm_incoming_links = incoming_links;
                             } else {
                                 stat_cat.is_post_run = post_run_checked;
-                                if (post_run_checked) tc_normalize_post_run_stats(current_template_data);
+                                if (post_run_checked) {
+                                    stat_cat.in_2nd_row = true;
+                                    tc_normalize_post_run_stats(current_template_data);
+                                }
                                 save_message_type = MSG_NONE;
                             }
                         }
@@ -29773,6 +29776,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
             if (ImGui::Button("Continue", ImVec2(120, 0)) || (
                     !ImGui::IsItemActive() && ImGui::IsKeyPressed(ImGuiKey_Enter))) {
                 post_run_target->is_post_run = true;
+                post_run_target->in_2nd_row = true;
                 tc_normalize_post_run_stats(current_template_data);
                 save_message_type = MSG_NONE;
                 ImGui::CloseCurrentPopup();
