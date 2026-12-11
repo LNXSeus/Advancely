@@ -36,7 +36,7 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
                          ForceOpenReason *force_open_reason, bool *p_temp_creator_open);
 
 /**
- * @brief Draws the "Support Advancely" button with a pulsing warm fill, glow outline and periodic shine.
+ * @brief Draws the "Support Advancely" button with a pulsing pink fill, glow outline and periodic shine.
  *
  * @param label The button label.
  * @return true when the button was clicked.

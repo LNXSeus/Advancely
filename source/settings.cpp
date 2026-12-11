@@ -1343,16 +1343,66 @@ static float settings_bottom_row_width(bool has_unsaved_changes, bool show_appli
     return width + style.ItemSpacing.x * (float) (item_count - 1);
 }
 
+// Shine sweep: every `period` seconds a light streak crosses the rectangle in `sweep_duration` seconds,
+// the rest of the time nothing is drawn. `time` decides where in the cycle it is, so callers can offset it.
+static void draw_shine_sweep(ImDrawList *draw_list, ImVec2 min, ImVec2 max, float time) {
+    const float period = 4.5f;
+    const float sweep_duration = 1.6f;
+    float phase = fmodf(time, period);
+    if (phase >= sweep_duration) return;
+
+    // Streak width scales with the height, and skew is how far its top leans right and its bottom
+    // leans left (the tilt). x is its centre, moving from just left of the rectangle to just right of
+    // it so it enters and leaves fully
+    float band = (max.y - min.y) * 1.4f;
+    float skew = (max.y - min.y) * 0.35f;
+    float travel = band + skew;
+    float x = min.x - travel + ((max.x - min.x) + 2.0f * travel) * (phase / sweep_duration);
+    float half = band * 0.5f;
+    ImU32 clear = IM_COL32(255, 255, 255, 0);
+    ImU32 bright = IM_COL32(255, 255, 255, 110);
+
+    // Draws one slanted quad with its own colour per corner (top-left, top-right, bottom-right,
+    // bottom-left), since ImGui's gradient rectangle can only be axis-aligned
+    ImVec2 white_uv = ImGui::GetFontTexUvWhitePixel();
+    auto gradient_quad = [&](ImVec2 tl, ImVec2 tr, ImVec2 br, ImVec2 bl,
+                             ImU32 c_tl, ImU32 c_tr, ImU32 c_br, ImU32 c_bl) {
+        draw_list->PrimReserve(6, 4);
+        ImDrawIdx base = (ImDrawIdx) draw_list->_VtxCurrentIdx;
+        draw_list->PrimWriteVtx(tl, white_uv, c_tl);
+        draw_list->PrimWriteVtx(tr, white_uv, c_tr);
+        draw_list->PrimWriteVtx(br, white_uv, c_br);
+        draw_list->PrimWriteVtx(bl, white_uv, c_bl);
+        draw_list->PrimWriteIdx(base);
+        draw_list->PrimWriteIdx((ImDrawIdx) (base + 1));
+        draw_list->PrimWriteIdx((ImDrawIdx) (base + 2));
+        draw_list->PrimWriteIdx(base);
+        draw_list->PrimWriteIdx((ImDrawIdx) (base + 2));
+        draw_list->PrimWriteIdx((ImDrawIdx) (base + 3));
+    };
+
+    // Clip to the rectangle so the streak never spills outside it, then draw two tilted gradient
+    // halves (transparent -> bright -> transparent) to form one soft streak
+    draw_list->PushClipRect(min, max, true);
+    gradient_quad(ImVec2(x - half + skew, min.y), ImVec2(x + skew, min.y),
+                  ImVec2(x - skew, max.y), ImVec2(x - half - skew, max.y),
+                  clear, bright, bright, clear);
+    gradient_quad(ImVec2(x + skew, min.y), ImVec2(x + half + skew, min.y),
+                  ImVec2(x + half - skew, max.y), ImVec2(x - skew, max.y),
+                  bright, clear, clear, bright);
+    draw_list->PopClipRect();
+}
+
 bool support_advancely_button(const char *label) {
     // Pulse value that swings smoothly between 0 and 1 (1.8f sets the speed)
     const float time = (float) ImGui::GetTime();
     const float pulse = 0.5f + 0.5f * sinf(time * 1.8f);
 
-    // Warm gold/orange button whose fill brightens and dims with the pulse, dark text for contrast
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.86f + 0.10f * pulse, 0.46f + 0.10f * pulse, 0.10f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 0.64f, 0.22f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.78f, 0.38f, 0.06f, 1.0f));
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.12f, 0.06f, 0.02f, 1.0f));
+    // Pink/purple button (around 200, 0, 255) whose fill brightens and dims with the pulse, white text
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.72f + 0.08f * pulse, 0.0f + 0.10f * pulse, 0.92f + 0.08f * pulse, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.86f, 0.25f, 1.0f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.58f, 0.0f, 0.80f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
     bool clicked = ImGui::Button(label);
     ImGui::PopStyleColor(4);
 
@@ -1364,57 +1414,133 @@ bool support_advancely_button(const char *label) {
 
     // Glow outline just outside the button, its opacity following the pulse
     draw_list->AddRect(ImVec2(min.x - 2.0f, min.y - 2.0f), ImVec2(max.x + 2.0f, max.y + 2.0f),
-                       IM_COL32(255, 200, 80, (int) (60.0f + 120.0f * pulse)), rounding + 2.0f, 0, 3.5f);
+                       IM_COL32(225, 120, 255, (int) (60.0f + 120.0f * pulse)), rounding + 2.0f, 0, 3.5f);
 
-    // Shine sweep: every `period` seconds a light streak crosses the button in `sweep_duration` seconds,
-    // the rest of the time nothing extra is drawn
-    const float period = 4.5f;
-    const float sweep_duration = 1.6f;
-    float phase = fmodf(time, period);
-    if (phase < sweep_duration) {
-        // Streak width scales with the button height, and skew is how far its top leans right and its
-        // bottom leans left (the tilt). x is its centre, moving from just left of the button to just
-        // right of it so it enters and leaves fully
-        float band = (max.y - min.y) * 1.4f;
-        float skew = (max.y - min.y) * 0.35f;
-        float travel = band + skew;
-        float x = min.x - travel + ((max.x - min.x) + 2.0f * travel) * (phase / sweep_duration);
-        float half = band * 0.5f;
-        ImU32 clear = IM_COL32(255, 255, 255, 0);
-        ImU32 bright = IM_COL32(255, 255, 255, 110);
-
-        // Draws one slanted quad with its own colour per corner (top-left, top-right, bottom-right,
-        // bottom-left), since ImGui's gradient rectangle can only be axis-aligned
-        ImVec2 white_uv = ImGui::GetFontTexUvWhitePixel();
-        auto gradient_quad = [&](ImVec2 tl, ImVec2 tr, ImVec2 br, ImVec2 bl,
-                                 ImU32 c_tl, ImU32 c_tr, ImU32 c_br, ImU32 c_bl) {
-            draw_list->PrimReserve(6, 4);
-            ImDrawIdx base = (ImDrawIdx) draw_list->_VtxCurrentIdx;
-            draw_list->PrimWriteVtx(tl, white_uv, c_tl);
-            draw_list->PrimWriteVtx(tr, white_uv, c_tr);
-            draw_list->PrimWriteVtx(br, white_uv, c_br);
-            draw_list->PrimWriteVtx(bl, white_uv, c_bl);
-            draw_list->PrimWriteIdx(base);
-            draw_list->PrimWriteIdx((ImDrawIdx) (base + 1));
-            draw_list->PrimWriteIdx((ImDrawIdx) (base + 2));
-            draw_list->PrimWriteIdx(base);
-            draw_list->PrimWriteIdx((ImDrawIdx) (base + 2));
-            draw_list->PrimWriteIdx((ImDrawIdx) (base + 3));
-        };
-
-        // Clip to the button so the streak never spills outside it, then draw two tilted gradient
-        // halves (transparent -> bright -> transparent) to form one soft streak
-        draw_list->PushClipRect(min, max, true);
-        gradient_quad(ImVec2(x - half + skew, min.y), ImVec2(x + skew, min.y),
-                      ImVec2(x - skew, max.y), ImVec2(x - half - skew, max.y),
-                      clear, bright, bright, clear);
-        gradient_quad(ImVec2(x + skew, min.y), ImVec2(x + half + skew, min.y),
-                      ImVec2(x + half - skew, max.y), ImVec2(x - skew, max.y),
-                      bright, clear, clear, bright);
-        draw_list->PopClipRect();
-    }
+    // Shine sweep across the button
+    draw_shine_sweep(draw_list, min, max, time);
 
     return clicked;
+}
+
+// Padding between a supporter chip's edge and its text
+static const ImVec2 SUPPORTER_CHIP_PAD(8.0f, 2.0f);
+
+// Formats the amount part of a supporter chip ("  $50")
+static void supporter_chip_amount(const Supporter &supporter, char *buf, size_t buf_size) {
+    snprintf(buf, buf_size, "  $%.0f", supporter.amount);
+}
+
+// Full size of a supporter chip: name + amount text plus padding
+static ImVec2 supporter_chip_size(const Supporter &supporter) {
+    char amount_buf[32];
+    supporter_chip_amount(supporter, amount_buf, sizeof(amount_buf));
+    ImVec2 name_size = ImGui::CalcTextSize(supporter.name);
+    ImVec2 amount_size = ImGui::CalcTextSize(amount_buf);
+    return ImVec2(name_size.x + amount_size.x + SUPPORTER_CHIP_PAD.x * 2.0f,
+                  name_size.y + SUPPORTER_CHIP_PAD.y * 2.0f);
+}
+
+// Draws one supporter as a chip styled by rank: 1st gold (glowing outline, shimmering name and a shine
+// sweep), 2nd silver, 3rd bronze, everyone else grey. Sets *any_hovered when the mouse is over it.
+static void supporter_chip(const Supporter &supporter, int rank, bool *any_hovered) {
+    const float time = (float) ImGui::GetTime();
+    const bool gold = rank == 0;
+
+    char amount_buf[32];
+    supporter_chip_amount(supporter, amount_buf, sizeof(amount_buf));
+    ImVec2 name_size = ImGui::CalcTextSize(supporter.name);
+    const ImVec2 pad = SUPPORTER_CHIP_PAD;
+    ImVec2 size = supporter_chip_size(supporter);
+
+    // An invisible button reserves the chip's space and gives it a hover state
+    char id_buf[48];
+    snprintf(id_buf, sizeof(id_buf), "##supporter_chip_%d", rank);
+    ImGui::InvisibleButton(id_buf, size);
+    bool hovered = ImGui::IsItemHovered();
+    if (hovered) *any_hovered = true;
+
+    ImDrawList *draw_list = ImGui::GetWindowDrawList();
+    ImVec2 min = ImGui::GetItemRectMin();
+    ImVec2 max = ImGui::GetItemRectMax();
+    const float rounding = 4.0f;
+
+    // Rank colours: base RGB, fill and outline opacity, outline thickness
+    int r, g, b, fill_alpha, outline_alpha;
+    float outline_thickness;
+    if (gold) {
+        float pulse = 0.5f + 0.5f * sinf(time * 1.8f);
+        r = 255; g = 195; b = 70;
+        fill_alpha = 60;
+        outline_alpha = (int) (120.0f + 100.0f * pulse);
+        outline_thickness = 2.0f;
+    } else if (rank == 1) {
+        // Silver
+        r = 205; g = 215; b = 230;
+        fill_alpha = 35;
+        outline_alpha = 170;
+        outline_thickness = 1.5f;
+    } else if (rank == 2) {
+        // Bronze
+        r = 205; g = 127; b = 50;
+        fill_alpha = 30;
+        outline_alpha = 160;
+        outline_thickness = 1.5f;
+    } else {
+        // Grey
+        r = 150; g = 150; b = 150;
+        fill_alpha = 18;
+        outline_alpha = 90;
+        outline_thickness = 1.0f;
+    }
+    // Hovering brightens the chip
+    if (hovered) {
+        fill_alpha += 40;
+        outline_alpha = 255;
+    }
+
+    draw_list->AddRectFilled(min, max, IM_COL32(r, g, b, fill_alpha), rounding);
+    draw_list->AddRect(min, max, IM_COL32(r, g, b, outline_alpha), rounding, 0, outline_thickness);
+
+    // Name text: gold names shimmer with a colour wave running through the letters, others use the
+    // normal text colour
+    ImVec2 text_pos(min.x + pad.x, min.y + pad.y);
+    if (gold) {
+        const char *c = supporter.name;
+        int letter = 0;
+        while (*c) {
+            // Keep multi-byte UTF-8 characters together
+            unsigned char lead = (unsigned char) *c;
+            int len = lead < 0x80 ? 1 : (lead >> 5) == 0x6 ? 2 : (lead >> 4) == 0xE ? 3 : 4;
+            for (int k = 1; k < len; k++) {
+                if (c[k] == '\0') {
+                    len = k;
+                    break;
+                }
+            }
+            float wave = 0.5f + 0.5f * sinf(time * 2.5f - (float) letter * 0.6f);
+            ImU32 letter_col = IM_COL32(255, (int) (185.0f + 60.0f * wave), (int) (50.0f + 150.0f * wave), 255);
+            draw_list->AddText(text_pos, letter_col, c, c + len);
+            text_pos.x += ImGui::CalcTextSize(c, c + len).x;
+            c += len;
+            letter++;
+        }
+    } else {
+        draw_list->AddText(text_pos, ImGui::GetColorU32(ImGuiCol_Text), supporter.name);
+        text_pos.x += name_size.x;
+    }
+
+    // Amount in the dimmer text colour
+    draw_list->AddText(text_pos, ImGui::GetColorU32(ImGuiCol_TextDisabled), amount_buf);
+
+    // Gold chips get the shine sweep too, half a cycle after the Support button's so they never sweep
+    // at the same moment
+    if (gold) draw_shine_sweep(draw_list, min, max, time + 2.25f);
+
+    if (settings_tooltip_wanted_if(hovered)) {
+        char chip_tooltip[160];
+        snprintf(chip_tooltip, sizeof(chip_tooltip), "Thank you, %s, for supporting Advancely! luvv <3", supporter.name);
+        settings_tooltip(chip_tooltip);
+    }
 }
 
 static bool path_ends_in_saves_folder(const char *path) {
@@ -8991,6 +9117,7 @@ settings_tooltip(tooltip_buffer); \
     ImGui::Separator();
     ImGui::Spacing();
     ImGui::TextDisabled("Supporters - Thank you! luvv <3");
+    bool supporter_chip_hovered = false;
     ImGui::BeginChild("SupportersBox", ImVec2(0, 72), true); {
         int sorted[NUM_SUPPORTERS];
         for (int i = 0; i < NUM_SUPPORTERS; ++i) sorted[i] = i;
@@ -9001,15 +9128,20 @@ settings_tooltip(tooltip_buffer); \
                     sorted[i] = sorted[j];
                     sorted[j] = tmp;
                 }
+        // Chips flow left to right in rank order, wrapping to a new line when the next one doesn't fit
+        const float row_right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
         for (int i = 0; i < NUM_SUPPORTERS; ++i) {
-            char supporter_buf[128];
-            snprintf(supporter_buf, sizeof(supporter_buf), "%s  $%.0f", SUPPORTERS[sorted[i]].name,
-                     SUPPORTERS[sorted[i]].amount);
-            ImGui::TextUnformatted(supporter_buf);
+            if (i > 0) {
+                ImGui::SameLine();
+                float chip_width = supporter_chip_size(SUPPORTERS[sorted[i]]).x;
+                if (ImGui::GetCursorScreenPos().x + chip_width > row_right) ImGui::NewLine();
+            }
+            supporter_chip(SUPPORTERS[sorted[i]], i, &supporter_chip_hovered);
         }
     }
     ImGui::EndChild();
-    if (settings_tooltip_wanted()) {
+    // The box's own tooltip only when no chip is showing its thank-you tooltip
+    if (!supporter_chip_hovered && settings_tooltip_wanted()) {
         char supporter_tip_buf[256];
         snprintf(supporter_tip_buf, sizeof(supporter_tip_buf),
                  "Donate at streamlabs.com/lnxseus/tip and mention\n"
