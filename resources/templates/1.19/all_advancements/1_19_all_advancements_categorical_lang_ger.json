@@ -310,7 +310,7 @@
 	"stat.stat_complete_helper.criteria.minecraft:picked_up/minecraft:wither_rose":	"",
 	"stat.stat_complete_helper.criteria.minecraft:picked_up/minecraft:ender_pearl":	"",
 	"stat.stat_complete_helper.criteria.minecraft:picked_up/minecraft:bee_nest":	"",
-	"stat.stat_complete_helper.criteria.minecraft/picked_up/minecraft:slime_ball":	"",
+	"stat.stat_complete_helper.criteria.minecraft:picked_up/minecraft:slime_ball":	"",
 	"multi_stage_goal.egap_summary.display_name":	"Verz. Goldapfel",
 	"multi_stage_goal.egap_summary.stage.1":	"Erhalten",
 	"multi_stage_goal.egap_summary.stage.2":	"Erhalten",

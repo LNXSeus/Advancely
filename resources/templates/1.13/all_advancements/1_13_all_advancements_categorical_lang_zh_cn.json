@@ -181,7 +181,7 @@
 	"stat.early_game_items":	"前期",
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:obsidian":	"黑曜石",
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:lapis_lazuli":	"青金石",
-	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:redstone_dust":	"红石",
+	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:redstone":	"红石",
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:cod":	"鳕鱼",
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:salmon":	"鲑鱼",
 	"stat.underwater_items":	"水下",

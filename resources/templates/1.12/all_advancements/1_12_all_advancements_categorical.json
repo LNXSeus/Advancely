@@ -1011,11 +1011,11 @@
 			}
 		},
 		"stat_complete_helper":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/end_crystal_1.11.png",
 			"hidden":	true,
 			"criteria":	{
 				"stat.craft.minecraft.end_crystal":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"items/end_crystal_1.11.png",
 					"hidden":	true,
 					"target":	4,
 					"linked_goals":	[{
@@ -1024,7 +1024,7 @@
 						}]
 				},
 				"stat.pickup.minecraft.obsidian":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"blocks/Obsidian_JE3_BE2.png",
 					"hidden":	true,
 					"target":	24,
 					"linked_goals":	[{
@@ -1036,7 +1036,7 @@
 						}]
 				},
 				"stat.pickup.minecraft.lapis_lazuli":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"items/lapis_lazuli_1.13.png",
 					"hidden":	true,
 					"target":	24,
 					"linked_goals":	[{

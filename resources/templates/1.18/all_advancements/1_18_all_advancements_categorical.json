@@ -961,238 +961,238 @@
 			}
 		},
 		"minecraft:nether/obtain_crying_obsidian":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Crying_Obsidian_JE1_BE1.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:end/kill_dragon":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Dragon_Head.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/all_potions":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/milk_bucket_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:husbandry/tame_an_animal":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/lead_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/create_beacon":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Beacon_JE6_BE2.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/brew_potion":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/Water_Bottle_JE2_BE2.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/root":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Nether_Bricks_JE4_BE5.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/get_wither_skull":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Wither_Skeleton_Skull.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:story/mine_stone":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/wooden_pickaxe_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:story/enter_the_nether":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/flint_and_steel_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:end/find_end_city":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Purpur_Block_JE2_BE2.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:end/enter_end_gateway":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/ender_pearl_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/obtain_blaze_rod":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/blaze_rod_1.0.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:adventure/shoot_arrow":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/bow_1.13.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:story/smelt_iron":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/iron_ingot_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:story/shiny_gear":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/diamond_chestplate_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:end/elytra":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/elytra_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:adventure/root":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/map_empty_1.11.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:adventure/voluntary_exile":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Ominous_Banner_unoptimized.gif",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:story/follow_ender_eye":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/ender_eye_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:end/root":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/End_Stone_JE3_BE2.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:adventure/kill_a_mob":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/iron_sword_1.0.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:husbandry/plant_seed":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/wheat_seeds_1.13.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/find_bastion":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Polished_Blackstone_Bricks_JE2_BE2.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/obtain_ancient_debris":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Ancient_Debris_JE1_BE1.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/summon_wither":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/nether_star_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:husbandry/root":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Hay_Bale_(UD)_JE2_BE2.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:adventure/trade":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/emerald_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:story/mine_diamond":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/diamond_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:nether/find_fortress":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Nether_Bricks_JE4_BE5.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:adventure/throw_trident":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/trident_1.13.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:story/root":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/Grass_Block_JE7_BE6.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:adventure/ol_betsy":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/crossbow_standby_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
 			}
 		},
 		"minecraft:story/enter_the_end":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"blocks/End_Stone_JE3_BE2.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
@@ -1206,7 +1206,7 @@
 			}
 		},
 		"minecraft:husbandry/breed_an_animal":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/wheat_3d_shareware_v1.34.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
@@ -1686,11 +1686,11 @@
 				}]
 		},
 		"stat_complete_helper":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/end_crystal_1.11.png",
 			"hidden":	true,
 			"criteria":	{
 				"minecraft:crafted/minecraft:end_crystal":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"items/end_crystal_1.11.png",
 					"target":	4,
 					"linked_goals":	[{
 							"root_name":	"minecraft:end/respawn_dragon",
@@ -1698,7 +1698,7 @@
 						}]
 				},
 				"minecraft:crafted/minecraft:conduit":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"blocks/Conduit_JE1_BE1.png",
 					"target":	1,
 					"linked_goals":	[{
 							"root_name":	"minecraft:used/minecraft:conduit",
@@ -1707,7 +1707,7 @@
 						}]
 				},
 				"minecraft:picked_up/minecraft:obsidian":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"blocks/Obsidian_JE3_BE2.png",
 					"target":	24,
 					"linked_goals":	[{
 							"root_name":	"minecraft:nether/fast_travel",
@@ -1718,7 +1718,7 @@
 						}]
 				},
 				"minecraft:picked_up/minecraft:lapis_lazuli":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"items/lapis_lazuli_25w14craftmine.png",
 					"target":	24,
 					"linked_goals":	[{
 							"root_name":	"minecraft:story/enchant_item",
@@ -1726,7 +1726,7 @@
 						}]
 				},
 				"minecraft:crafted/minecraft:golden_carrot":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"items/golden_carrot_1.13.png",
 					"target":	1,
 					"linked_goals":	[{
 							"root_name":	"golden_carrot",
@@ -1740,7 +1740,7 @@
 					"linked_goal_mode":	"or"
 				},
 				"minecraft:picked_up/minecraft:wither_rose":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"blocks/Wither_Rose_JE1_BE1.png",
 					"target":	1,
 					"linked_goals":	[{
 							"root_name":	"minecraft:nether/all_effects",
@@ -1748,7 +1748,7 @@
 						}]
 				},
 				"minecraft:picked_up/minecraft:ender_pearl":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"items/ender_pearl_1.20.2.png",
 					"target":	64,
 					"linked_goals":	[{
 							"root_name":	"minecraft:endermite",
@@ -1757,7 +1757,7 @@
 						}]
 				},
 				"minecraft:picked_up/minecraft:bee_nest":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"blocks/Bee_Nest_(S)_JE1.png",
 					"target":	3,
 					"linked_goals":	[{
 							"root_name":	"bees",

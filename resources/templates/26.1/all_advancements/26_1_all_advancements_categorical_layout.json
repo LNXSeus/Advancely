@@ -2939,7 +2939,7 @@
 			"anchor":	3
 		}
 	},
-	"stat.early_items.criteria.minecraft:picked_up/minecraft:redstone_dust":	{
+	"stat.early_items.criteria.minecraft:picked_up/minecraft:redstone":	{
 		"text_pos":	{
 			"x":	-3000,
 			"y":	-3000,
@@ -3793,7 +3793,7 @@
 					"parent_root":	"early_items",
 					"type":	"stat"
 				}, {
-					"root_name":	"minecraft:picked_up/minecraft:redstone_dust",
+					"root_name":	"minecraft:picked_up/minecraft:redstone",
 					"parent_root":	"early_items",
 					"type":	"stat"
 				}, {

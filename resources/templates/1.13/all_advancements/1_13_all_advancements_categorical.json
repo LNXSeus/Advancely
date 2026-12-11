@@ -837,7 +837,7 @@
 			}
 		},
 		"minecraft:adventure/throw_trident":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/trident_1.13.png",
 			"hidden":	true,
 			"groups_enabled":	false,
 			"criteria":	{
@@ -941,7 +941,7 @@
 							"type":	"stat"
 						}]
 				},
-				"minecraft:picked_up/minecraft:redstone_dust":	{
+				"minecraft:picked_up/minecraft:redstone":	{
 					"icon":	"items/redstone_1.13.png",
 					"hidden":	true,
 					"target":	5,
@@ -1121,11 +1121,11 @@
 			}
 		},
 		"stat_complete_helper":	{
-			"icon":	"blocks/placeholder.png",
+			"icon":	"items/end_crystal_1.11.png",
 			"hidden":	true,
 			"criteria":	{
 				"minecraft:crafted/minecraft:end_crystal":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"items/end_crystal_1.11.png",
 					"target":	4,
 					"linked_goals":	[{
 							"root_name":	"minecraft:end/respawn_dragon",
@@ -1133,7 +1133,7 @@
 						}]
 				},
 				"minecraft:picked_up/minecraft:obsidian":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"blocks/Obsidian_JE3_BE2.png",
 					"target":	24,
 					"linked_goals":	[{
 							"root_name":	"minecraft:nether/fast_travel",
@@ -1144,7 +1144,7 @@
 						}]
 				},
 				"minecraft:picked_up/minecraft:lapis_lazuli":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"items/lapis_lazuli_1.13.png",
 					"target":	24,
 					"linked_goals":	[{
 							"root_name":	"minecraft:story/enchant_item",
@@ -1152,7 +1152,7 @@
 						}]
 				},
 				"minecraft:crafted/minecraft:conduit":	{
-					"icon":	"blocks/placeholder.png",
+					"icon":	"blocks/Conduit_JE1_BE1.png",
 					"target":	1
 				}
 			}
@@ -1412,7 +1412,7 @@
 					"parent_root":	"early_game_items",
 					"type":	"stat"
 				}, {
-					"root_name":	"minecraft:picked_up/minecraft:redstone_dust",
+					"root_name":	"minecraft:picked_up/minecraft:redstone",
 					"parent_root":	"early_game_items",
 					"type":	"stat"
 				}, {

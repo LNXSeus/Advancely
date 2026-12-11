@@ -214,7 +214,7 @@
 	"stat.early_game_items":	"Fruehes Spiel",
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:obsidian":	"Obsidian",
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:lapis_lazuli":	"Lapis",
-	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:redstone_dust":	"Redstone",
+	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:redstone":	"Redstone",
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:cod":	"Kabeljau",
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:salmon":	"Lachs",
 	"stat.azure_bluet":	"Sternbluete",
