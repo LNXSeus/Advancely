@@ -1408,6 +1408,7 @@
 	"stats":	{
 		"stat:times_brushed":	{
 			"icon":	"items/brush_1.20.2.png",
+			"hidden":	true,
 			"root_name":	"minecraft:used/minecraft:brush",
 			"target":	-1,
 			"linked_goals":	[{
@@ -1426,60 +1427,57 @@
 		},
 		"stat:gold_blocks_picked_up":	{
 			"icon":	"blocks/Block_of_Gold_JE6_BE3.png",
-			"root_name":	"minecraft:picked_up/minecraft:gold_block",
+			"root_name":	"stat:gold_blocks_picked_up",
 			"target":	164,
 			"linked_goals":	[{
 					"root_name":	"minecraft:nether/create_full_beacon"
-				}]
-		},
-		"stat:drowneds_killed":	{
-			"icon":	"monsters/Drowned_mob.png",
-			"root_name":	"minecraft:killed/minecraft:drowned",
-			"target":	-1,
-			"linked_goals":	[{
-					"root_name":	"ms_goal:hdwgh",
-					"stage_id":	"2"
-				}]
-		},
-		"stat:wither_skeletons_killed":	{
-			"icon":	"blocks/Wither_Skeleton_Skull.png",
-			"root_name":	"minecraft:killed/minecraft:wither_skeleton",
-			"target":	-1,
-			"linked_goals":	[{
-					"root_name":	"ms_goal:beacon",
-					"stage_id":	"4"
-				}]
-		},
-		"stat:debris_picked_up":	{
-			"icon":	"blocks/Ancient_Debris_JE1_BE1.png",
-			"root_name":	"minecraft:picked_up/minecraft:ancient_debris",
-			"target":	-1,
-			"linked_goals":	[{
-					"root_name":	"ms_goal:netherite"
-				}]
-		},
-		"stat:bee_nests_picked_up":	{
-			"icon":	"blocks/Bee_Nest_(S)_JE1.png",
-			"root_name":	"minecraft:picked_up/minecraft:bee_nest",
-			"target":	-1,
-			"linked_goals":	[{
-					"root_name":	"ms_goal:bees"
+				}],
+			"calculated":	true,
+			"ingredients":	[{
+					"id":	"A",
+					"root_name":	"minecraft:picked_up/minecraft:gold_ingot"
 				}, {
-					"root_name":	"minecraft:bee",
-					"parent_root":	"minecraft:husbandry/bred_all_animals"
-				}]
-		},
-		"stat:vaults_opened":	{
-			"icon":	"blocks/Ominous_Vault_(ejecting)_JE2_BE2.png",
-			"root_name":	"minecraft:used/minecraft:ominous_trial_key",
-			"target":	-1,
-			"linked_goals":	[{
-					"root_name":	"ms_goal:mace",
-					"stage_id":	"3"
-				}]
+					"id":	"B",
+					"root_name":	"minecraft:dropped/minecraft:gold_ingot"
+				}, {
+					"id":	"C",
+					"root_name":	"minecraft:picked_up/minecraft:gold_block"
+				}, {
+					"id":	"D",
+					"root_name":	"minecraft:dropped/minecraft:gold_block"
+				}, {
+					"id":	"E",
+					"root_name":	"minecraft:used/minecraft:gold_block"
+				}, {
+					"id":	"F",
+					"root_name":	"minecraft:crafted/minecraft:golden_pickaxe"
+				}, {
+					"id":	"G",
+					"root_name":	"minecraft:crafted/minecraft:golden_helmet"
+				}, {
+					"id":	"H",
+					"root_name":	"minecraft:crafted/minecraft:golden_chestplate"
+				}, {
+					"id":	"I",
+					"root_name":	"minecraft:crafted/minecraft:golden_leggings"
+				}, {
+					"id":	"J",
+					"root_name":	"minecraft:crafted/minecraft:golden_boots"
+				}, {
+					"id":	"K",
+					"root_name":	"minecraft:crafted/minecraft:golden_carrot"
+				}, {
+					"id":	"L",
+					"root_name":	"minecraft:crafted/minecraft:golden_apple"
+				}, {
+					"id":	"M",
+					"root_name":	"minecraft:crafted/minecraft:golden_spear"
+				}],
+			"formula":	"(A - B + 9 * (C - D - E) - 3 * F - 5 * G - 8 * H - 7 * I - 4 * J - 8 * K / 9 - 8 * L - M) / 9"
 		},
 		"stat:chests_opened":	{
 			"icon":	"blocks/Chest_(S)_JE2.png",
+			"hidden":	true,
 			"root_name":	"minecraft:custom/minecraft:open_chest",
 			"target":	-1,
 			"linked_goals":	[{
@@ -1590,32 +1588,30 @@
 					"icon":	"items/sniffer_egg_1.20.2.png",
 					"type":	"stat",
 					"root_name":	"minecraft:picked_up/minecraft:sniffer_egg",
-					"target":	2
+					"target":	2,
+					"complete_with_next":	true
 				}, {
 					"stage_id":	"2",
 					"icon":	"blocks/Sniffer_Egg_JE1_BE1.png",
 					"type":	"stat",
 					"root_name":	"minecraft:used/minecraft:sniffer_egg",
-					"target":	2
+					"target":	2,
+					"complete_with_next":	true
 				}, {
 					"stage_id":	"3",
 					"icon":	"items/pitcher_pod_1.20.2.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:husbandry/plant_any_sniffer_seed",
-					"target":	1
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"4",
 					"icon":	"items/torchflower_seeds_1.20.2.png",
 					"type":	"criterion",
 					"parent_advancement":	"minecraft:husbandry/bred_all_animals",
 					"root_name":	"minecraft:sniffer",
-					"target":	0
-				}, {
-					"stage_id":	"5",
-					"icon":	"blocks/Sniffer_Egg_JE1_BE1.png",
-					"type":	"stat",
-					"root_name":	"minecraft:used/minecraft:sniffer_egg",
-					"target":	3
+					"target":	0,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"6",
 					"icon":	"items/torchflower_seeds_1.20.2.png",
@@ -1640,33 +1636,40 @@
 					"target":	3
 				}, {
 					"stage_id":	"2",
+					"icon":	"monsters/Wither_Skeleton_JE4_BE3.png",
+					"type":	"stat",
+					"root_name":	"minecraft:killed/minecraft:wither_skeleton",
+					"target":	-1,
+					"complete_with_next":	true
+				}, {
+					"stage_id":	"3",
 					"icon":	"monsters/wither.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:nether/summon_wither",
 					"target":	1
 				}, {
-					"stage_id":	"3",
-					"icon":	"items/nether_star_1.20.2.png",
+					"stage_id":	"4",
+					"icon":	"items/nether_star_3d_shareware_v1.34.png",
 					"type":	"criterion",
 					"parent_advancement":	"minecraft:adventure/kill_all_mobs",
 					"root_name":	"minecraft:wither",
 					"target":	0
 				}, {
-					"stage_id":	"4",
+					"stage_id":	"5",
 					"icon":	"blocks/Beacon_JE6_BE2.png",
 					"type":	"stat",
 					"root_name":	"minecraft:crafted/minecraft:beacon",
 					"target":	1,
 					"hide_progress":	true
 				}, {
-					"stage_id":	"5",
+					"stage_id":	"6",
 					"icon":	"blocks/Beacon_JE6_BE2.png",
 					"type":	"stat",
 					"root_name":	"minecraft:used/minecraft:beacon",
 					"target":	1,
 					"hide_progress":	true
 				}, {
-					"stage_id":	"6",
+					"stage_id":	"7",
 					"icon":	"blocks/Beacon_JE6_BE2.png",
 					"type":	"advancement",
 					"root_name":	"minecraft:nether/create_full_beacon",
@@ -1725,6 +1728,14 @@
 			"icon":	"items/netherite_hoe_20w14infinite.png",
 			"use_stage_icons":	true,
 			"stages":	[{
+					"stage_id":	"debris",
+					"icon":	"blocks/Ancient_Debris_JE1_BE1.png",
+					"type":	"stat",
+					"root_name":	"minecraft:picked_up/minecraft:ancient_debris",
+					"target":	-1,
+					"complete_with_next":	true,
+					"any_order_with_next":	true
+				}, {
 					"stage_id":	"1",
 					"icon":	"items/netherite_upgrade_smithing_template_1.20.2.png",
 					"type":	"advancement",
@@ -1755,6 +1766,13 @@
 			"icon":	"items/trident_1.13.png",
 			"use_stage_icons":	true,
 			"stages":	[{
+					"stage_id":	"drowned",
+					"icon":	"monsters/Drowned_mob.png",
+					"type":	"stat",
+					"root_name":	"minecraft:killed/minecraft:drowned",
+					"target":	-1,
+					"complete_with_next":	true
+				}, {
 					"stage_id":	"1",
 					"icon":	"items/trident_1.13.png",
 					"type":	"stat",
@@ -1788,9 +1806,10 @@
 					"stage_id":	"1",
 					"type":	"advancement",
 					"root_name":	"minecraft:recipes/misc/mojang_banner_pattern",
-					"target":	1
+					"target":	1,
+					"complete_with_next":	true
 				}, {
-					"stage_id":	"2",
+					"stage_id":	"eat",
 					"type":	"stat",
 					"root_name":	"minecraft:used/minecraft:enchanted_golden_apple",
 					"target":	1,
@@ -1805,11 +1824,12 @@
 			"icon":	"animals/Bee_unoptimized.gif",
 			"use_stage_icons":	true,
 			"stages":	[{
-					"stage_id":	"1",
-					"icon":	"animals/Bee_unoptimized.gif",
-					"type":	"advancement",
-					"root_name":	"minecraft:husbandry/silk_touch_nest",
-					"target":	1
+					"stage_id":	"hives",
+					"icon":	"blocks/Bee_Nest_(S)_JE1.png",
+					"type":	"stat",
+					"root_name":	"minecraft:picked_up/minecraft:bee_nest",
+					"target":	-1,
+					"complete_with_next":	true
 				}, {
 					"stage_id":	"2",
 					"icon":	"blocks/Bee_Nest_(S)_JE1.png",
@@ -1817,6 +1837,13 @@
 					"root_name":	"minecraft:used/minecraft:bee_nest",
 					"target":	1,
 					"hide_progress":	true
+				}, {
+					"stage_id":	"1",
+					"icon":	"animals/Bee_unoptimized.gif",
+					"type":	"advancement",
+					"root_name":	"minecraft:husbandry/silk_touch_nest",
+					"target":	1,
+					"any_order_with_next":	true
 				}, {
 					"stage_id":	"3",
 					"icon":	"items/honey_bottle_1.15.png",
@@ -1837,7 +1864,21 @@
 					"type":	"criterion",
 					"parent_advancement":	"minecraft:husbandry/bred_all_animals",
 					"root_name":	"minecraft:bee",
-					"target":	0
+					"target":	0,
+					"any_order_with_next":	true
+				}, {
+					"stage_id":	"wax_on",
+					"icon":	"items/honeycomb_25w14craftmine.png",
+					"type":	"advancement",
+					"root_name":	"minecraft:husbandry/wax_on",
+					"target":	1,
+					"any_order_with_next":	true
+				}, {
+					"stage_id":	"wax_off",
+					"icon":	"items/honeycomb_25w14craftmine.png",
+					"type":	"advancement",
+					"root_name":	"minecraft:husbandry/wax_off",
+					"target":	1
 				}, {
 					"stage_id":	"final",
 					"icon":	"animals/Bee_unoptimized.gif",
@@ -1867,6 +1908,13 @@
 					"root_name":	"minecraft:picked_up/minecraft:heavy_core",
 					"target":	1,
 					"hide_progress":	true
+				}, {
+					"stage_id":	"vaults",
+					"icon":	"blocks/Ominous_Vault_(ejecting)_JE2_BE2.png",
+					"type":	"stat",
+					"root_name":	"minecraft:used/minecraft:ominous_trial_key",
+					"target":	-1,
+					"complete_with_next":	true
 				}, {
 					"stage_id":	"4",
 					"icon":	"items/mace_25w14craftmine.png",

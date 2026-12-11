@@ -335,7 +335,7 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 #define COMPACT_STACK_FACE_SIZE_MAX 96.0f
 
 #define DEFAULT_OVERLAY_FONT_SIZE 24.0f // Default point size for the overlay's top bar text
-#define DEFAULT_OVERLAY_ROW_FONT_SIZE 20.0f // Default point size for the row 2/3 text
+#define DEFAULT_OVERLAY_ROW_FONT_SIZE 24.0f // Default point size for the row 2/3 text
 // The overlay's base row positions were tuned for this font at this size; the layout offsets every
 // anchor by how much taller or shorter the chosen fonts are.
 #define OVERLAY_LAYOUT_REF_FONT "Minecraft.ttf"
