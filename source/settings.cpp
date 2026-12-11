@@ -1342,6 +1342,14 @@ static float settings_bottom_row_width(bool has_unsaved_changes, bool show_appli
     return width + style.ItemSpacing.x * (float) (item_count - 1);
 }
 
+static bool path_ends_in_saves_folder(const char *path) {
+    size_t len = strlen(path);
+    while (len > 0 && (path[len - 1] == '/' || path[len - 1] == '\\')) len--;
+    size_t start = len;
+    while (start > 0 && path[start - 1] != '/' && path[start - 1] != '\\') start--;
+    return len - start == 5 && strncmp(path + start, "saves", 5) == 0;
+}
+
 void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto_font, Tracker *t,
                          ForceOpenReason *force_open_reason, bool *p_temp_creator_open) {
     // This static variable tracks the open state from the previous frame
@@ -1349,6 +1357,8 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
 
     // Flag to track invalid manual path (especially important when auto path is invalid as well, to prevent dmon crashes)
     static bool show_invalid_manual_path_error = false;
+
+    static bool show_manual_path_not_saves_error = false;
 
     // Flag to show an error if the selected template doesn't exist
     static bool show_template_not_found_error = false;
@@ -2341,6 +2351,12 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
                     ImGui::TextWrapped(
                         "The specified path is invalid or does not exist.\n"
                         "Please provide a valid path to your '.minecraft/saves' folder.\n");
+                    ImGui::PopStyleColor();
+                } else if (show_manual_path_not_saves_error) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+                    ImGui::TextWrapped(
+                        "The specified path does not end in a 'saves' folder.\n"
+                        "Please provide the path to your '.minecraft/saves' folder, not a world or instance folder.\n");
                     ImGui::PopStyleColor();
                 }
                 ImGui::Unindent();
@@ -8957,6 +8973,7 @@ settings_tooltip(tooltip_buffer); \
 
         // Assume the error is cleared unless we find one
         show_invalid_manual_path_error = false;
+        show_manual_path_not_saves_error = false;
 
         show_template_not_found_error = false;
 
@@ -8978,6 +8995,9 @@ settings_tooltip(tooltip_buffer); \
             if (temp_settings.path_mode == PATH_MODE_MANUAL) {
                 if (strlen(temp_settings.manual_saves_path) == 0 || !path_exists(temp_settings.manual_saves_path)) {
                     show_invalid_manual_path_error = true;
+                    if (force_open_reason) *force_open_reason = FORCE_OPEN_MANUAL_FAIL;
+                } else if (!path_ends_in_saves_folder(temp_settings.manual_saves_path)) {
+                    show_manual_path_not_saves_error = true;
                     if (force_open_reason) *force_open_reason = FORCE_OPEN_MANUAL_FAIL;
                 } else {
                     show_invalid_manual_path_error = false;
