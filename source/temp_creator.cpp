@@ -3888,6 +3888,17 @@ static cJSON *build_editor_layout_json(const EditorTemplate &ed) {
     return root;
 }
 
+// True when the editor holds any positions or decorations, i.e. exactly when saving writes a layout
+// file. False means every goal is placed automatically.
+static bool editor_has_layout_data(const EditorTemplate &ed) {
+    cJSON *layout_json = build_editor_layout_json(ed);
+    cJSON *layout_deco = cJSON_GetObjectItem(layout_json, "decorations");
+    bool has_layout_data = cJSON_GetArraySize(layout_json) > 1 ||
+                           (layout_deco && cJSON_GetArraySize(layout_deco) > 0);
+    cJSON_Delete(layout_json);
+    return has_layout_data;
+}
+
 // Removes inline manual-layout data (position keys on every goal/criterion and the decorations
 // array) from a template JSON object, used when the layout is stored in a separate file instead.
 static void strip_inline_layout_from_template(cJSON *root) {
@@ -5987,6 +5998,13 @@ static void seed_manual_pos_from_tracker(ManualPos *pos, Tracker *t, const char 
 static bool new_element_view_center(Tracker *t, const AppSettings *app_settings, float *out_x, float *out_y) {
     if (!t || !app_settings || !app_settings->use_manual_layout) return false;
     return tracker_get_view_center_world(t, out_x, out_y);
+}
+
+// New goals only get a position when the template already has a layout. A fully automatic template
+// stays automatic, so adding a goal never creates its layout file.
+static bool new_goal_view_center(Tracker *t, const AppSettings *app_settings, const EditorTemplate &ed,
+                                 float *out_x, float *out_y) {
+    return new_element_view_center(t, app_settings, out_x, out_y) && editor_has_layout_data(ed);
 }
 
 // Pins a fresh element to the view center, offset by half its size so the element itself is
@@ -11331,7 +11349,8 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         strncpy(new_adv.icon_path, "blocks/placeholder.png", sizeof(new_adv.icon_path) - 1);
                         new_adv.icon_path[sizeof(new_adv.icon_path) - 1] = '\0';
                         float new_adv_cx, new_adv_cy;
-                        if (new_element_view_center(layout_seed_tracker, app_settings, &new_adv_cx, &new_adv_cy)) {
+                        if (new_goal_view_center(layout_seed_tracker, app_settings, current_template_data,
+                                                 &new_adv_cx, &new_adv_cy)) {
                             place_new_element_at_center(&new_adv.icon_pos, new_adv_cx, new_adv_cy, 96.0f, 96.0f);
                         }
                         current_template_data.advancements.push_back(new_adv);
@@ -14111,7 +14130,8 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         new_stat.criteria.push_back(new_crit);
 
                         float new_stat_cx, new_stat_cy;
-                        if (new_element_view_center(layout_seed_tracker, app_settings, &new_stat_cx, &new_stat_cy)) {
+                        if (new_goal_view_center(layout_seed_tracker, app_settings, current_template_data,
+                                                 &new_stat_cx, &new_stat_cy)) {
                             place_new_element_at_center(&new_stat.icon_pos, new_stat_cx, new_stat_cy, 96.0f, 96.0f);
                         }
                         current_template_data.stats.push_back(new_stat);
@@ -16797,8 +16817,8 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         strncpy(new_unlock.icon_path, "blocks/placeholder.png", sizeof(new_unlock.icon_path) - 1);
                         new_unlock.icon_path[sizeof(new_unlock.icon_path) - 1] = '\0';
                         float new_unlock_cx, new_unlock_cy;
-                        if (new_element_view_center(layout_seed_tracker, app_settings, &new_unlock_cx,
-                                                    &new_unlock_cy)) {
+                        if (new_goal_view_center(layout_seed_tracker, app_settings, current_template_data,
+                                                 &new_unlock_cx, &new_unlock_cy)) {
                             place_new_element_at_center(&new_unlock.icon_pos, new_unlock_cx, new_unlock_cy,
                                                         96.0f, 96.0f);
                         }
@@ -17737,8 +17757,8 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         new_goal.icon_path[sizeof(new_goal.icon_path) - 1] = '\0';
                         new_goal.goal = 1; // Default to a progress-based counter
                         float new_custom_cx, new_custom_cy;
-                        if (new_element_view_center(layout_seed_tracker, app_settings, &new_custom_cx,
-                                                    &new_custom_cy)) {
+                        if (new_goal_view_center(layout_seed_tracker, app_settings, current_template_data,
+                                                 &new_custom_cx, &new_custom_cy)) {
                             place_new_element_at_center(&new_goal.icon_pos, new_custom_cx, new_custom_cy,
                                                         96.0f, 96.0f);
                         }
@@ -18894,7 +18914,8 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         new_goal.stages.push_back(final_stage);
 
                         float new_ms_cx, new_ms_cy;
-                        if (new_element_view_center(layout_seed_tracker, app_settings, &new_ms_cx, &new_ms_cy)) {
+                        if (new_goal_view_center(layout_seed_tracker, app_settings, current_template_data,
+                                                 &new_ms_cx, &new_ms_cy)) {
                             place_new_element_at_center(&new_goal.icon_pos, new_ms_cx, new_ms_cy, 96.0f, 96.0f);
                         }
                         current_template_data.multi_stage_goals.push_back(new_goal);
@@ -21615,8 +21636,8 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         strncpy(new_counter.icon_path, "blocks/placeholder.png", sizeof(new_counter.icon_path) - 1);
                         new_counter.icon_path[sizeof(new_counter.icon_path) - 1] = '\0';
                         float new_counter_cx, new_counter_cy;
-                        if (new_element_view_center(layout_seed_tracker, app_settings, &new_counter_cx,
-                                                    &new_counter_cy)) {
+                        if (new_goal_view_center(layout_seed_tracker, app_settings, current_template_data,
+                                                 &new_counter_cx, &new_counter_cy)) {
                             place_new_element_at_center(&new_counter.icon_pos, new_counter_cx, new_counter_cy,
                                                         96.0f, 96.0f);
                         }
