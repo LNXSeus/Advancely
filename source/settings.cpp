@@ -2797,7 +2797,7 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
                 if (settings_tooltip_wanted(hermes_net_active ? ImGuiHoveredFlags_AllowWhenDisabled : 0)) {
                     settings_rich_tooltip_begin();
                     ImGui::PushTextWrapPos(ImGui::GetFontSize() * 38.0f);
-                    ImGui::TextUnformatted("Hermes Mod (by DuncanRuns, for Fabric)");
+                    ImGui::TextUnformatted("Hermes + Hermes Core (by DuncanRuns, for Fabric)");
                     ImGui::Separator();
                     ImGui::TextWrapped(
                         "Hermes is a speedrun-legal Fabric mod that writes real-time game events to a "
@@ -2818,7 +2818,7 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
                         "Co-op: only the Host's Hermes log is read. Everyone else keeps this on\n"
                         "  purely so their overlay shows 'Synced:' instead of 'Upd:'.");
                     ImGui::Spacing();
-                    ImGui::TextDisabled("Requires Hermes to be installed and a world to be loaded.");
+                    ImGui::TextDisabled("Requires both Hermes and Hermes Core to be installed and a world to be loaded.");
                     ImGui::TextDisabled("Harmless to leave on without Hermes: the log is simply never found.");
                     ImGui::TextDisabled("Default: %s", DEFAULT_USING_HERMES ? "Enabled" : "Disabled");
                     if (hermes_net_active) {
@@ -2828,6 +2828,32 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
                     }
                     ImGui::PopTextWrapPos();
                     settings_rich_tooltip_end();
+                }
+
+                const bool hermes_log_missing = temp_settings.using_hermes &&
+                                                settings_hermes_enabled(app_settings) &&
+                                                hermes_net_state != COOP_NET_CONNECTED &&
+                                                t && t->world_name[0] != '\0' && !t->hermes_active;
+                if (hermes_log_missing) {
+                    ImGui::Indent();
+                    ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.4f, 1.0f),
+                                       "No Hermes log found in this world. Install Hermes + Hermes Core for live tracking!");
+                    ImGui::Unindent();
+                    if (settings_tooltip_wanted()) {
+                        char hermes_missing_tooltip_buffer[1024];
+                        snprintf(hermes_missing_tooltip_buffer, sizeof(hermes_missing_tooltip_buffer),
+                                 "Advancely could not find the Hermes log for the world \"%s\".\n\n"
+                                 "Without Hermes, the tracker only updates when the game saves (e.g. when\n"
+                                 "pausing or every few minutes). With Hermes, advancements, criteria and most\n"
+                                 "stats show up almost instantly.\n\n"
+                                 "Install both Fabric mods to enable it:\n"
+                                 "  - Hermes (by DuncanRuns)\n"
+                                 "  - Hermes Core\n\n"
+                                 "Both are speedrun-legal. The log is created once a world is loaded with them.\n"
+                                 "Uncheck the box above to hide this reminder if you don't want to use Hermes.",
+                                 t->world_name);
+                        settings_tooltip(hermes_missing_tooltip_buffer);
+                    }
                 }
             }
 
