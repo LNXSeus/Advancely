@@ -221,7 +221,7 @@ static inline float effective_scroll_speed(bool custom_enabled, float custom_spe
 struct ScrollBelt {
     std::vector<int> tiles; // item indices left->right; -1 = gap
     float head_x = 0.0f; // left edge x of tiles.front()
-    float prev_offset = 0.0f;
+    double prev_offset = 0.0;
     int head_idx = -1; // real item index seeding left (prepend) spawns
     int tail_idx = -1; // real item index seeding right (append) spawns
     unsigned long long signature = 0;
@@ -276,7 +276,7 @@ static int belt_step_active(int from, int dir, int F, const std::vector<char> &r
 // A cleared item keeps its tiles while it animates out: it crops over `crop_duration`
 // seconds and/or fades over `fade_duration` seconds, and becomes a gap once the longer
 // of the two is done. Both <= 0 clears instantly.
-static void belt_update(ScrollBelt &b, float scroll_offset, float iw,
+static void belt_update(ScrollBelt &b, double scroll_offset, float iw,
                         float left_bound, float right_bound,
                         int F, const std::vector<char> &removed,
                         float crop_duration, float fade_duration,
@@ -296,7 +296,7 @@ static void belt_update(ScrollBelt &b, float scroll_offset, float iw,
     // laid out in reverse order; that keeps items appearing in template order for
     // both scroll directions.
     int order = flow_right ? -1 : 1;
-    float frac = scroll_offset - floorf(scroll_offset);
+    float frac = (float) (scroll_offset - floor(scroll_offset));
 
     // Reset on first use, template change, direction change or item-count change.
     if (!b.init || b.signature != signature || b.flow != flow || (int) b.clear_elapsed.size() != F) {
@@ -350,7 +350,7 @@ static void belt_update(ScrollBelt &b, float scroll_offset, float iw,
     }
 
     // Move with the scroll, then turn fully-cleared tiles into gaps.
-    b.head_x += scroll_offset - b.prev_offset;
+    b.head_x += (float) (scroll_offset - b.prev_offset);
     b.prev_offset = scroll_offset;
     for (int &t: b.tiles) {
         if (t >= 0 && gone[t]) t = -1;
@@ -4504,7 +4504,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 }
             } else {
                 float total_row_width = (float) showcase.size() * item_full_width;
-                float start_pos = snap_px(fmod(o->scroll_offset_row2, total_row_width)); // Sync with row 2's speed
+                float start_pos = snap_px((float) fmod(o->scroll_offset_row2, (double) total_row_width)); // Sync with row 2's speed
                 int blocks_to_draw = (total_row_width > 0) ? (int) ceil((float) window_w / total_row_width) + 2 : 0;
 
                 for (int block = -blocks_to_draw; block <= blocks_to_draw; ++block) {
