@@ -160,6 +160,7 @@
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.evoker":	"Evoker",
 	"stat.kill_wither_skeleton":	"Wither Sk.",
 	"stat.gold_blocks":	"Gold Blocks",
+	"stat.dedication_summary":	"Dedication",
 	"custom.god_apple_obtained":	"Egap Obtained",
 	"multi_stage_goal.ms_goal:beacon.display_name":	"Beacon",
 	"multi_stage_goal.ms_goal:beacon.stage.1":	"Get 3 Skulls",
