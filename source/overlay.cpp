@@ -3384,7 +3384,8 @@ static void overlay_compute_layout(Overlay *o, const AppSettings *settings) {
     o->layout_row1_y = snap_px(BASE_ROW1_Y + dt + g1);
     o->layout_row2_y = snap_px(BASE_ROW2_Y + dt + g1 + g2 + s1);
     o->layout_row3_y = snap_px(BASE_ROW3_Y + dt + 2.0f * dr + g1 + g2 + g3 + s1 + s2);
-    o->layout_height = (int) snap_px(BASE_HEIGHT + dt + 4.0f * dr + g1 + g2 + g3 + g4 + s1 + s2 + s3);
+    o->layout_height_full = BASE_HEIGHT + dt + 4.0f * dr + g1 + g2 + g3 + g4 + s1 + s2 + s3;
+    o->layout_height = (int) snap_px(fmaxf(1.0f, o->layout_height_full));
     o->layout_row1_shift = o->layout_row2_y - o->layout_row1_y;
     o->layout_row1_collapsed = false;
 }
@@ -3400,7 +3401,8 @@ static void overlay_apply_row1_collapse(Overlay *o, const TemplateData *td, cons
     float delta = collapse ? -o->layout_row1_shift : o->layout_row1_shift;
     o->layout_row2_y += delta;
     o->layout_row3_y += delta;
-    o->layout_height = (int) snap_px((float) o->layout_height + delta);
+    float height = collapse ? o->layout_height_full - o->layout_row1_shift : o->layout_height_full;
+    o->layout_height = (int) snap_px(fmaxf(1.0f, height));
 
     int w = 0;
     SDL_GetWindowSize(o->window, &w, nullptr);

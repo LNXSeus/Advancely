@@ -159,7 +159,7 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 #define DEFAULT_OVERLAY_WRAP_ENABLED true // Long goal text below a Row 2/3 icon may break into the free second line
 #define DEFAULT_OVERLAY_WRAP_CHARS 8 // Text longer than this many characters wraps
 #define OVERLAY_WRAP_CHARS_MIN 1
-#define OVERLAY_WRAP_CHARS_MAX 200
+#define OVERLAY_WRAP_CHARS_MAX 128
 #define DEFAULT_OVERLAY_CLEAR_ANIMATION (-1.2f) // Seconds for the clear (crop) animation; 0 = instant, sign = direction
 #define DEFAULT_OVERLAY_CLEAR_FADE_ENABLED false // Items only crop away unless the fade is turned on
 #define DEFAULT_OVERLAY_CLEAR_FADE_TIME DEFAULT_COMPACT_STACK_FADE_TIME // Seconds a leaving item takes to fade out
@@ -169,13 +169,14 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 
 // Overlay custom vertical spacing. Each value is added on top of the default,
 // font-driven layout, so the defaults are 0 and reproduce the stock spacing exactly.
-// Larger values push the rows below apart and grow the window height to match.
+// Larger values push the rows below apart and grow the window height to match;
+// negative values pull them closer (rows may overlap) and shrink the window.
 #define DEFAULT_OVERLAY_CUSTOM_VERTICAL_SPACING_ENABLED false
 #define DEFAULT_OVERLAY_GAP_TOP_TO_ROW1 0.0f
 #define DEFAULT_OVERLAY_GAP_ROW1_TO_ROW2 0.0f
 #define DEFAULT_OVERLAY_GAP_ROW2_TO_ROW3 0.0f
 #define DEFAULT_OVERLAY_GAP_ROW3_TO_BOTTOM 0.0f
-#define OVERLAY_GAP_MIN 0.0f
+#define OVERLAY_GAP_MIN (-100.0f)
 #define OVERLAY_GAP_MAX 2000.0f
 
 // Overlay Compact Mode Settings

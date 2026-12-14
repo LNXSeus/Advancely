@@ -6250,6 +6250,8 @@ settings_tooltip(tooltip_buffer); \
                                 snprintf(tooltip_buffer, sizeof(tooltip_buffer),
                                          "%s\n"
                                          "Larger values add space and grow the overlay window height to match.\n"
+                                         "Negative values pull the rows closer together (they may overlap)\n"
+                                         "and shrink the window.\n"
                                          "Default: %.0f px.", desc, default_value);
                                 settings_tooltip(tooltip_buffer);
                             }

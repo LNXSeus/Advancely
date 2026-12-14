@@ -111,6 +111,7 @@ struct Overlay {
     float layout_row2_y; // Top of row 2 icons
     float layout_row3_y; // Top of row 3 icons
     int layout_height; // Total overlay window height
+    float layout_height_full; // Unclamped height with row 1 shown; the collapse is derived from it
     float layout_row1_shift; // How far rows 2/3 move up when a template has no row 1 icons
     bool layout_row1_collapsed;
 

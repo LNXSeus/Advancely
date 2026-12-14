@@ -18,7 +18,7 @@
 
 ## This tracker supports an arbitrary number of advancements, recipes, custom statistics, unlocks, multi-stage goals, manual goals, and custom counters for over 100 Minecraft versions.
 
-> Advancely is fully speedrun legal based on the [Minecraft Speedrunning rules (A.3.10.a, A.11.1)](https://www.minecraftspeedrunning.com/public-resources/rules) by only reading from within the 'advancements', 'stats' and 'unlocks' (25w14craftmine) folders of a world that update when the game saves. With the **[Hermes Mod](https://github.com/DuncanRuns/Hermes)** tracker updates are instant and don't require pausing ([Minecraft Speedrunning rules (A.8.14 and A.8.15)](https://www.minecraftspeedrunning.com/public-resources/rules)). Reading the **[SpeedrunIGT Mod](https://github.com/RedLime/SpeedRunIGT)**'s `speedrunigt/record.json` is also explicitly allowed ([Minecraft Speedrunning rules (A.8.14.a)](https://www.minecraftspeedrunning.com/public-resources/rules)), which Advancely uses to display a millisecond-exact final time.
+> Advancely is fully speedrun legal based on the [Minecraft Speedrunning rules (A.3.10.a, A.11.1)](https://www.minecraftspeedrunning.com/public-resources/rules) by only reading from within the 'advancements', 'stats' and 'unlocks' (25w14craftmine) folders of a world that update when the game saves. With the **[Hermes Mod](https://github.com/DuncanRuns/Hermes)** tracker updates are instant and don't require pausing ([Minecraft Speedrunning rules (A.8.15)](https://www.minecraftspeedrunning.com/public-resources/rules)). Reading the **[SpeedrunIGT Mod](https://github.com/RedLime/SpeedRunIGT)**'s `speedrunigt/record.json` is also explicitly allowed ([Minecraft Speedrunning rules (A.8.14.a)](https://www.minecraftspeedrunning.com/public-resources/rules)), which Advancely uses to display a millisecond-exact final time.
 
 ### Built for flexibility, Advancely supports everything from vanilla speedruns to modded adventures and datapacks through the creation of custom templates with a built-in Template Editor. It automatically detects changes in your latest singleplayer world, providing real-time progress updates.
 
@@ -286,7 +286,7 @@ Three packages are available on the AUR — pick whichever suits you:
 |-------------------------------------------------------------------|--------------------------------------------------------------|
 | [advancely](https://aur.archlinux.org/packages/advancely)         | Compiles from the latest release                             |
 | [advancely-bin](https://aur.archlinux.org/packages/advancely-bin) | Precompiled binary from the latest release (fastest install) |
-| [advancely-git](https://aur.archlinux.org/packages/advancely-git) | Compiles from the latest commit _(might be outdated)_        |
+| [advancely-git](https://aur.archlinux.org/packages/advancely-git) | Compiles from the latest commit                              |
 
 Use your favorite AUR helper, e.g.:
 
