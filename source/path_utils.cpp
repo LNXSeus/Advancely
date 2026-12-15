@@ -550,6 +550,18 @@ bool get_saves_path(char *out_path, size_t max_len, PathMode mode, const char *m
     return success;
 }
 
+static bool world_folder_has_level_dat(const char *saves_path, const char *world_name) {
+    char level_dat_path[MAX_PATH_LENGTH];
+    snprintf(level_dat_path, sizeof(level_dat_path), "%s/%s/level.dat", saves_path, world_name);
+#ifdef _WIN32
+    DWORD attributes = GetFileAttributesA(level_dat_path);
+    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+#else
+    struct stat stat_buf;
+    return stat(level_dat_path, &stat_buf) == 0 && S_ISREG(stat_buf.st_mode);
+#endif
+}
+
 #ifdef _WIN32
 void find_player_data_files(
     const char *saves_path,
@@ -608,7 +620,8 @@ void find_player_data_files(
             if ((find_world_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
                 strcmp(find_world_data.cFileName, ".") != 0 &&
                 strcmp(find_world_data.cFileName, "..") != 0) {
-                if (CompareFileTime(&find_world_data.ftLastWriteTime, &latest_time) > 0) {
+                if (CompareFileTime(&find_world_data.ftLastWriteTime, &latest_time) > 0 &&
+                    world_folder_has_level_dat(saves_path, find_world_data.cFileName)) {
                     latest_time = find_world_data.ftLastWriteTime;
                     strncpy(latest_world_name, find_world_data.cFileName, sizeof(latest_world_name) - 1);
                     latest_world_name[sizeof(latest_world_name) - 1] = '\0';
@@ -779,7 +792,8 @@ void find_player_data_files(
                 snprintf(world_path, sizeof(world_path), "%s/%s", saves_path, entry->d_name);
                 struct stat stat_buf;
                 if (stat(world_path, &stat_buf) == 0) {
-                    if (stat_buf.st_mtime > latest_time) {
+                    if (stat_buf.st_mtime > latest_time &&
+                        world_folder_has_level_dat(saves_path, entry->d_name)) {
                         latest_time = stat_buf.st_mtime;
                         strncpy(latest_world_name, entry->d_name, sizeof(latest_world_name) - 1);
                         latest_world_name[sizeof(latest_world_name) - 1] = '\0';
