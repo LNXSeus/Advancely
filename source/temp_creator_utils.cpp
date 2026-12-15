@@ -2182,6 +2182,34 @@ cJSON *read_template_json_from_zip(const char *zip_path, char *error_message, si
             snprintf(error_message, msg_size, "Error: Failed to read or parse the template JSON file.");
             return nullptr;
         }
+        static const char *template_sections[] = {
+            "advancements", "stats", "unlocks", "custom", "multi_stage_goals", "counter_goals"
+        };
+        bool is_template = false;
+        if (cJSON_IsObject(root)) {
+            for (const char *section: template_sections) {
+                if (cJSON_GetObjectItem(root, section)) {
+                    is_template = true;
+                    break;
+                }
+            }
+        }
+        if (!is_template) {
+            cJSON_Delete(root);
+            char base[MAX_PATH_LENGTH];
+            unzipped_template_base(zip_path, base, sizeof(base));
+            if (strstr(base, "_lang")) {
+                snprintf(error_message, msg_size,
+                         "Error: That is a language file, not a template. Select the main template .json instead.");
+            } else if (strstr(base, "_layout")) {
+                snprintf(error_message, msg_size,
+                         "Error: That is a layout file, not a template. Select the main template .json instead.");
+            } else {
+                snprintf(error_message, msg_size,
+                         "Error: That .json is not an Advancely template. Select the main template .json instead.");
+            }
+            return nullptr;
+        }
         return root;
     }
     mz_zip_archive zip = {};
