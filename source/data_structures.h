@@ -874,8 +874,8 @@ struct TemplateData {
     int completion_goal_count; // Size of the required goal set (0 = everything)
     int completion_goals_completed; // Done goals within that set
     int completion_type_mask;
-    char completion_label[128];
-    char completion_progress_label[128]; // lang "run_completion.progress_label", empty = "Prog"
+    char completion_label[513];
+    char completion_progress_label[513]; // lang "run_completion.progress_label", empty = "Prog"
 
     float host_time_since_last_update; // Co-op: host's update timer, mirrored by receivers
 

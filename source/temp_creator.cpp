@@ -501,8 +501,8 @@ struct EditorRunCompletion {
     bool use_percent = false;
     float percent = 100.0f;
     bool require_both = false;
-    char label[128] = {0};
-    char progress_label[128] = {0};
+    char label[513] = {0};
+    char progress_label[513] = {0};
 };
 
 struct EditorTemplate {
@@ -691,6 +691,52 @@ static void draw_char_counter(int used, int limit, int show_within) {
     ImGui::TextColored(color, "%s", counter_text);
 }
 
+static constexpr int TC_DISPLAY_TEXT_MAX_CHARS = 64;
+static constexpr int TC_LABEL_TEXT_MAX_CHARS = 128;
+static constexpr int TC_DISPLAY_TEXT_COUNTER_SHOW_WITHIN = 16;
+
+static int tc_display_text_limit_callback(ImGuiInputTextCallbackData *data) {
+    if (data->EventFlag != ImGuiInputTextFlags_CallbackEdit) return 0;
+    const int max_chars = *(const int *) data->UserData;
+    int count = 0;
+    for (int i = 0; i < data->BufTextLen; i++) {
+        if (((unsigned char) data->Buf[i] & 0xC0) == 0x80) continue;
+        if (count >= max_chars) {
+            data->DeleteChars(i, data->BufTextLen - i);
+            break;
+        }
+        count++;
+    }
+    return 0;
+}
+
+static bool tc_display_text_input(const char *label, char *buf, size_t buf_size, const char *hint = nullptr,
+                                  int max_chars = TC_DISPLAY_TEXT_MAX_CHARS) {
+    const ImGuiInputTextFlags flags = ImGuiInputTextFlags_CallbackEdit;
+    const bool edited = hint
+                            ? ImGui::InputTextWithHint(label, hint, buf, buf_size, flags,
+                                                       tc_display_text_limit_callback, &max_chars)
+                            : ImGui::InputText(label, buf, buf_size, flags, tc_display_text_limit_callback,
+                                               &max_chars);
+
+    const int remaining = max_chars - tc_utf8_char_count(buf);
+    if (remaining <= TC_DISPLAY_TEXT_COUNTER_SHOW_WITHIN) {
+        char counter_text[32];
+        snprintf(counter_text, sizeof(counter_text), "%d", remaining);
+        ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+        if (remaining <= 0) {
+            color = ImVec4(0.9f, 0.4f, 0.4f, 1.0f);
+        } else {
+            color.w = (float) ADVANCELY_FADED_ALPHA / 255.0f;
+        }
+        const ImGuiStyle &style = ImGui::GetStyle();
+        const ImVec2 pos(ImGui::GetItemRectMax().x + style.ItemInnerSpacing.x,
+                         ImGui::GetItemRectMin().y + style.FramePadding.y);
+        ImGui::GetWindowDrawList()->AddText(pos, ImGui::GetColorU32(color), counter_text);
+    }
+    return edited;
+}
+
 // One scratch buffer for the description box being typed into, one shared by every other box drawn
 // this frame. A multi-stage goal puts several boxes on screen at once, and a single shared buffer
 // would let the last one drawn clobber the text of the one that has focus. Inactive boxes only
@@ -774,7 +820,7 @@ static bool draw_editor_overlay_name_field(const char *id, std::string &overlay_
     char label[64];
     snprintf(label, sizeof(label), "Overlay Name##%s", id);
     bool changed = false;
-    if (ImGui::InputTextWithHint(label, "Same as Display Name", buffer, sizeof(buffer)) && overlay_name != buffer) {
+    if (tc_display_text_input(label, buffer, sizeof(buffer), "Same as Display Name") && overlay_name != buffer) {
         overlay_name = buffer;
         changed = true;
     }
@@ -6630,7 +6676,7 @@ static void tc_render_run_completion_tab(EditorTemplate &data, MC_Version versio
                           : everything  ? (modern ? "Adv" : "Ach")
                                         : run_completion_derived_label(required_mask, modern);
     ImGui::SetNextItemWidth(260.0f);
-    ImGui::InputTextWithHint("Counter Label", derived, rc.label, sizeof(rc.label));
+    tc_display_text_input("Counter Label", rc.label, sizeof(rc.label), derived, TC_LABEL_TEXT_MAX_CHARS);
     if (ImGui::IsItemHovered()) {
         char tip[512];
         snprintf(tip, sizeof(tip),
@@ -6644,7 +6690,8 @@ static void tc_render_run_completion_tab(EditorTemplate &data, MC_Version versio
     const bool counter_and_percent = everything || (rc.progress && has_goal_set);
     if (counter_and_percent) {
         ImGui::SetNextItemWidth(260.0f);
-        ImGui::InputTextWithHint("Progress Label", "Prog", rc.progress_label, sizeof(rc.progress_label));
+        tc_display_text_input("Progress Label", rc.progress_label, sizeof(rc.progress_label), "Prog",
+                              TC_LABEL_TEXT_MAX_CHARS);
         if (ImGui::IsItemHovered()) {
             char tip[512];
             snprintf(tip, sizeof(tip),
@@ -10778,7 +10825,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
         // Per-language Display Category override (sits next to the language selector)
         ImGui::SameLine();
         ImGui::SetNextItemWidth(300);
-        ImGui::InputText("Display Category", current_template_data.display_category,
+        tc_display_text_input("Display Category", current_template_data.display_category,
                          sizeof(current_template_data.display_category));
         if (ImGui::IsItemHovered()) {
             char display_category_tooltip_buffer[1024];
@@ -12609,7 +12656,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                             }
                             ImGui::SetTooltip("%s", root_name_tooltip_buffer);
                         }
-                        if (ImGui::InputText("Display Name", advancement.display_name,
+                        if (tc_display_text_input("Display Name", advancement.display_name,
                                              sizeof(advancement.display_name))) {
                             save_message_type = MSG_NONE;
                         }
@@ -13624,7 +13671,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                 }
                                 ImGui::SetTooltip("%s", root_name_tooltip_buffer);
                             }
-                            if (ImGui::InputText("Display Name", criterion.display_name,
+                            if (tc_display_text_input("Display Name", criterion.display_name,
                                                  sizeof(criterion.display_name))) {
                                 save_message_type = MSG_NONE;
                             }
@@ -15145,7 +15192,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "The unique key for this stat or stat category, e.g., 'stat:my_awesome_stat'.");
                             ImGui::SetTooltip("%s", root_name_tooltip_buffer);
                         }
-                        if (ImGui::InputText("Display Name", stat_cat.display_name, sizeof(stat_cat.display_name))) {
+                        if (tc_display_text_input("Display Name", stat_cat.display_name, sizeof(stat_cat.display_name))) {
                             save_message_type = MSG_NONE;
                         }
                         if (ImGui::IsItemHovered()) {
@@ -16239,7 +16286,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     }
                                     ImGui::SetTooltip("%s", stat_root_name_tooltip_buffer);
                                 }
-                                if (ImGui::InputText("Display Name", crit.display_name, sizeof(crit.display_name))) {
+                                if (tc_display_text_input("Display Name", crit.display_name, sizeof(crit.display_name))) {
                                     save_message_type = MSG_NONE;
                                 }
                                 if (ImGui::IsItemHovered()) {
@@ -17569,7 +17616,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         }
 
                         // Display Name
-                        if (ImGui::InputText("Display Name##Unlock", unlock.display_name,
+                        if (tc_display_text_input("Display Name##Unlock", unlock.display_name,
                                              sizeof(unlock.display_name))) {
                             save_message_type = MSG_NONE;
                         }
@@ -18524,7 +18571,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         }
 
                         // Display Name
-                        if (ImGui::InputText("Display Name##CustomGoal", goal.display_name,
+                        if (tc_display_text_input("Display Name##CustomGoal", goal.display_name,
                                              sizeof(goal.display_name))) {
                             save_message_type = MSG_NONE;
                         }
@@ -19896,7 +19943,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "A unique ID for this entire multi-stage goal (e.g., 'awesome_ms_goal').");
                             ImGui::SetTooltip("%s", root_name_tooltip_buffer);
                         }
-                        if (ImGui::InputText("Display Name", goal.display_name, sizeof(goal.display_name))) {
+                        if (tc_display_text_input("Display Name", goal.display_name, sizeof(goal.display_name))) {
                             ms_goal_data_changed = true;
                             save_message_type = MSG_NONE;
                         }
@@ -20524,7 +20571,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                          "A unique ID for this specific stage within the goal.");
                                 ImGui::SetTooltip("%s", tooltip_buffer);
                             }
-                            if (ImGui::InputText("Display Text", stage.display_text, sizeof(stage.display_text))) {
+                            if (tc_display_text_input("Display Text", stage.display_text, sizeof(stage.display_text))) {
                                 ms_goal_data_changed = true;
                                 save_message_type = MSG_NONE;
                             }
@@ -21163,7 +21210,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     if (ms_editor_stage_group_start(goal.stages, j) == (int) j) {
                                         char gt_id[128];
                                         snprintf(gt_id, sizeof(gt_id), "Group Text##gt_%s_%zu", goal.root_name, j);
-                                        if (ImGui::InputText(gt_id, stage.group_text, sizeof(stage.group_text))) {
+                                        if (tc_display_text_input(gt_id, stage.group_text, sizeof(stage.group_text))) {
                                             ms_goal_data_changed = true;
                                             save_message_type = MSG_NONE;
                                         }
@@ -22439,7 +22486,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                         }
 
                         // Display Name
-                        if (ImGui::InputText("Display Name##Counter", counter.display_name,
+                        if (tc_display_text_input("Display Name##Counter", counter.display_name,
                                              sizeof(counter.display_name))) {
                             save_message_type = MSG_NONE;
                         }
