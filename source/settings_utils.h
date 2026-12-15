@@ -291,7 +291,7 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 #define DEFAULT_DISPLAY_CATEGORY "All Advancements"
 #define DEFAULT_LOCK_CATEGORY_DISPLAY_NAME false // Fixing Display name when changing templates
 
-#define DEFAULT_TRACKER_FONT "PixelOperator-Bold.ttf"
+#define DEFAULT_TRACKER_FONT "PixelOperator.ttf"
 #define DEFAULT_TRACKER_FONT_SIZE 16.0f
 #define DEFAULT_TRACKER_SUB_FONT_SIZE 14.0f // (DEFAULT_TRACKER_FONT_SIZE * 0.875f)
 #define DEFAULT_TRACKER_UI_FONT_SIZE 16.0f

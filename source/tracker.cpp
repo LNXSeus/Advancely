@@ -1636,6 +1636,8 @@ static void tracker_reset_progress_on_world_change(Tracker *t, const AppSettings
         t->coop_latched_frozen_ticks[i] = 0;
         t->coop_latched_frozen_pending[i] = false;
     }
+    t->template_data->run_completed = false;
+    t->template_data->frozen_play_time_ticks = 0;
     t->template_data->frozen_ticks_pending = false;
     t->template_data->speedrunigt_ms = 0;
     t->speedrunigt_last_ms = 0;
@@ -17500,6 +17502,20 @@ static bool hermes_process_decrypted_line(
                     }
                 }
                 SDL_UnlockMutex(g_coop_ctx->lobby_mutex);
+            }
+            if (!player_match) {
+                if (settings->local_player.uuid[0] != '\0' && ev_uuid &&
+                    strcasecmp(ev_uuid, settings->local_player.uuid) == 0) {
+                    player_match = true;
+                } else if (settings->local_player.username[0] != '\0' && ev_name &&
+                           strcasecmp(ev_name, settings->local_player.username) == 0) {
+                    player_match = true;
+                }
+                if (player_match) {
+                    event_player_uuid = settings->local_player.uuid[0] != '\0'
+                                            ? settings->local_player.uuid
+                                            : ev_uuid;
+                }
             }
         } else {
             if (settings->local_player.uuid[0] != '\0' && ev_uuid) {
