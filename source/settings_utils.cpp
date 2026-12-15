@@ -17,6 +17,7 @@
 
 #include "logger.h"
 #include "file_utils.h" // has the cJSON_from_file function
+#include "path_utils.h"
 #include "global_event_handler.h"
 #include "main.h"
 #include "format_utils.h"
@@ -4567,14 +4568,33 @@ static void settings_fill_json(cJSON *root, const AppSettings *settings, const T
     }
 }
 
+static cJSON *settings_read_root_for_save(bool may_rebuild_corrupt) {
+    const char *path = get_settings_file_path();
+    for (int attempt = 0; attempt < 4; attempt++) {
+        if (attempt > 0) SDL_Delay(40);
+        cJSON *root = cJSON_from_file(path);
+        if (root) return root;
+        if (!path_exists(path)) return cJSON_CreateObject();
+    }
+
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        fclose(f);
+        if (may_rebuild_corrupt) {
+            log_message(LOG_ERROR, "[SETTINGS UTILS] settings.json holds invalid JSON, rebuilding it: %s\n", path);
+            return cJSON_CreateObject();
+        }
+    }
+    log_message(LOG_ERROR, "[SETTINGS UTILS] Could not read %s, skipping this save so it isn't overwritten.\n",
+                path);
+    return nullptr;
+}
+
 void settings_save(const AppSettings *settings, const TemplateData *td, SettingsSaveContext context) {
     if (!settings) return;
 
-    // Read the existing file, or create a new JSON object if it doesn't exist
-    cJSON *root = cJSON_from_file(get_settings_file_path());
-    if (!root) {
-        root = cJSON_CreateObject();
-    }
+    cJSON *root = settings_read_root_for_save(context == SAVE_CONTEXT_ALL);
+    if (!root) return;
 
     settings_fill_json(root, settings, td, context);
 
@@ -4616,8 +4636,8 @@ cJSON *settings_defaults_to_json() {
 }
 
 void settings_save_overlay_width_only(int width) {
-    cJSON *root = cJSON_from_file(get_settings_file_path());
-    if (!root) root = cJSON_CreateObject();
+    cJSON *root = settings_read_root_for_save(false);
+    if (!root) return;
 
     cJSON *visuals_obj = get_or_create_object(root, "visuals");
     cJSON *overlay_obj = get_or_create_object(visuals_obj, "overlay_window");
