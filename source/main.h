@@ -94,6 +94,13 @@ void get_loose_file_path(const char *file_name, char *out, size_t out_size);
 // This automatically applies versioning to metainfo.xml through GitHub Actions.
 // TODO: ONLY UPDATE PKGBUILD FOR RELEASES!!! FOR BIG RELEASES EDIT metainfo.xml MANUALLY
 #define ADVANCELY_VERSION "v1.8.1" // vMAJOR.MINOR.PATCH // Update this always, SAME FORMAT ON RELEASE TAG!
+// PRIVATE BUILD SWITCH: 1 = unofficial build without the overlay's promo/socials/donation text, only for
+// people the dev hands it to personally. NEVER commit or release this as 1. CMake refuses to build it in CI.
+#define ADVANCELY_PRIVATE_NO_PROMO_BUILD 0
+#if ADVANCELY_PRIVATE_NO_PROMO_BUILD
+#pragma message("WARNING: ADVANCELY_PRIVATE_NO_PROMO_BUILD is ON (main.h). Private build only, set it back to 0!")
+#endif
+
 #define ADVANCELY_ICON_PATH "/gui/Advancely_Logo_NoText.png" // Starting from /gui folder
 #define ADVANCELY_LOGO_PATH "/gui/Advancely_Logo.png" // Starting from /gui folder
 #define ADVANCELY_LOGO_SIZE 512.0f // Logo size on startup message window or update successful window

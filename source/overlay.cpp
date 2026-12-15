@@ -2686,7 +2686,12 @@ static void compact_render_promo_line(Overlay *o, const Tracker *t, const AppSet
 
     float icon_size = settings->compact_pop_icon_size;
     float line_h = icon_size + COMPACT_POP_LINE_GAP;
-    int supporter_rows = settings->compact_stack_max_lines - 1; // the promo itself owns the first row
+#if ADVANCELY_PRIVATE_NO_PROMO_BUILD
+    const int promo_rows = 0;
+#else
+    const int promo_rows = 1;
+#endif
+    int supporter_rows = settings->compact_stack_max_lines - promo_rows; // the promo itself owns the first row
 
     if (run_complete && NUM_SUPPORTERS > 0 && supporter_rows > 0) {
         // Pop the next supporter in above the others once its wait runs out, walking the shuffled
@@ -2784,6 +2789,7 @@ static void compact_render_promo_line(Overlay *o, const Tracker *t, const AppSet
     // --- The promo row (slides in with promo_y, clipped to below the panel) ---
     // The rotating line is the shared one the other modes cycle through (advanced in overlay_update),
     // so every mode promotes the same thing at the same time. A completed run pins the donation line.
+#if !ADVANCELY_PRIVATE_NO_PROMO_BUILD
     const char *promo_text = run_complete ? COMPACT_PROMO_DONATE_TEXT : SOCIALS[o->current_social_index];
     SDL_Texture *promo_tex = get_text_texture_from_cache(o, font, promo_text, text_color);
     float tw = 0.0f;
@@ -2832,6 +2838,7 @@ static void compact_render_promo_line(Overlay *o, const Tracker *t, const AppSet
         compact_draw_band_text(o, promo_tex, promo_tx, promo_y, promo_row.band_x, promo_row.band_w, icon_size,
                                panel_bottom);
     }
+#endif
 
     // --- The supporters, stacked below the promo, newest first ---
     if (!run_complete) return;
@@ -2847,7 +2854,7 @@ static void compact_render_promo_line(Overlay *o, const Tracker *t, const AppSet
         }
         // Ride the promo's entrance slide so the whole showcase moves in as one, and clip to below the
         // panel like the promo row.
-        float row_y = snap_px(stack_top + (float) (i + 1) * line_h + slide);
+        float row_y = snap_px(stack_top + (float) (i + promo_rows) * line_h + slide);
         char supporter_text[512];
         char emote_path[MAX_PATH_LENGTH];
         if (post_run_stat) {
@@ -4075,6 +4082,10 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
         }
 
         // Always append the rotating social media text to the prepared message
+#if ADVANCELY_PRIVATE_NO_PROMO_BUILD
+        strncpy(final_buffer, info_buffer, sizeof(final_buffer) - 1);
+        final_buffer[sizeof(final_buffer) - 1] = '\0';
+#else
         if (info_buffer[0] != '\0') {
             snprintf(final_buffer, sizeof(final_buffer), "%s%s%s", info_buffer, segment_sep,
                      SOCIALS[o->current_social_index]);
@@ -4083,6 +4094,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
             strncpy(final_buffer, SOCIALS[o->current_social_index], sizeof(final_buffer) - 1);
             final_buffer[sizeof(final_buffer) - 1] = '\0';
         }
+#endif
 
 
         SDL_Color text_color = {

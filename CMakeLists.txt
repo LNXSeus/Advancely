@@ -32,6 +32,16 @@ else ()
     message(FATAL_ERROR "Could not parse ADVANCELY_VERSION from source/main.h!")
 endif ()
 
+if (MAIN_H_CONTENTS MATCHES "#define ADVANCELY_PRIVATE_NO_PROMO_BUILD 1")
+    if (DEFINED ENV{CI} OR DEFINED ENV{GITHUB_ACTIONS})
+        message(FATAL_ERROR "ADVANCELY_PRIVATE_NO_PROMO_BUILD is 1 in source/main.h. Private builds must never be built by CI or released.")
+    endif ()
+    message(WARNING "\n########################################################\n"
+            "  PRIVATE NO-PROMO BUILD IS ON (source/main.h)\n"
+            "  Only for selected people. Set it back to 0 afterwards!\n"
+            "########################################################")
+endif ()
+
 # If running in GitHub Actions, export the version to the environment
 if (DEFINED ENV{GITHUB_ENV})
     file(APPEND "$ENV{GITHUB_ENV}" "PROJECT_VERSION=${PROJECT_VERSION}\n")
