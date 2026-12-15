@@ -868,7 +868,7 @@
 			}
 		},
 		"minecraft:adventure/what_goes_around_comes_around":	{
-			"icon":	"items/Invicon_Ice_Ball.png",
+			"icon":	"items/ice_ball_26.4.png",
 			"groups_enabled":	false,
 			"criteria":	{
 			}
