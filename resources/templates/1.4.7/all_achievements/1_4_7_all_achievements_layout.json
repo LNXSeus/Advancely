@@ -1,0 +1,164 @@
+{
+	"advancement.5242880":	{
+		"icon_pos":	{
+			"x":	0,
+			"y":	0
+		}
+	},
+	"advancement.5242881":	{
+		"icon_pos":	{
+			"x":	140,
+			"y":	0
+		}
+	},
+	"advancement.5242882":	{
+		"icon_pos":	{
+			"x":	280,
+			"y":	0
+		}
+	},
+	"advancement.5242883":	{
+		"icon_pos":	{
+			"x":	420,
+			"y":	0
+		}
+	},
+	"advancement.5242884":	{
+		"icon_pos":	{
+			"x":	700,
+			"y":	0
+		}
+	},
+	"advancement.5242885":	{
+		"icon_pos":	{
+			"x":	840,
+			"y":	0
+		}
+	},
+	"advancement.5242886":	{
+		"icon_pos":	{
+			"x":	0,
+			"y":	125
+		}
+	},
+	"advancement.5242887":	{
+		"icon_pos":	{
+			"x":	140,
+			"y":	125
+		}
+	},
+	"advancement.5242888":	{
+		"icon_pos":	{
+			"x":	280,
+			"y":	125
+		}
+	},
+	"advancement.5242889":	{
+		"icon_pos":	{
+			"x":	560,
+			"y":	0
+		}
+	},
+	"advancement.5242890":	{
+		"icon_pos":	{
+			"x":	420,
+			"y":	125
+		}
+	},
+	"advancement.5242891":	{
+		"icon_pos":	{
+			"x":	840,
+			"y":	125
+		}
+	},
+	"advancement.5242892":	{
+		"icon_pos":	{
+			"x":	0,
+			"y":	250
+		}
+	},
+	"advancement.5242893":	{
+		"icon_pos":	{
+			"x":	140,
+			"y":	250
+		}
+	},
+	"advancement.5242894":	{
+		"icon_pos":	{
+			"x":	560,
+			"y":	125
+		}
+	},
+	"advancement.5242895":	{
+		"icon_pos":	{
+			"x":	700,
+			"y":	125
+		}
+	},
+	"advancement.5242896":	{
+		"icon_pos":	{
+			"x":	280,
+			"y":	250
+		}
+	},
+	"advancement.5242897":	{
+		"icon_pos":	{
+			"x":	560,
+			"y":	250
+		}
+	},
+	"advancement.5242898":	{
+		"icon_pos":	{
+			"x":	0,
+			"y":	375
+		}
+	},
+	"advancement.5242899":	{
+		"icon_pos":	{
+			"x":	140,
+			"y":	375
+		}
+	},
+	"advancement.5242900":	{
+		"icon_pos":	{
+			"x":	280,
+			"y":	375
+		}
+	},
+	"advancement.5242901":	{
+		"icon_pos":	{
+			"x":	420,
+			"y":	375
+		}
+	},
+	"advancement.5242902":	{
+		"icon_pos":	{
+			"x":	560,
+			"y":	375
+		}
+	},
+	"advancement.5242903":	{
+		"icon_pos":	{
+			"x":	700,
+			"y":	375
+		}
+	},
+	"advancement.5242904":	{
+		"icon_pos":	{
+			"x":	700,
+			"y":	250
+		}
+	},
+	"advancement.5242905":	{
+		"icon_pos":	{
+			"x":	420,
+			"y":	250
+		}
+	},
+	"advancement.5242906":	{
+		"icon_pos":	{
+			"x":	840,
+			"y":	250
+		}
+	}
+}

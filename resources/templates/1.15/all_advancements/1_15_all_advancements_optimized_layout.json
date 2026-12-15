@@ -439,371 +439,247 @@
 	},
 	"advancement.minecraft.husbandry.balanced_diet":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	560
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.bread":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	706
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	714
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cooked_porkchop":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	742
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	750
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.porkchop":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	778
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	786
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cooked_beef":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	814
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	822
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.beef":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	850
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	858
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cooked_chicken":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	886
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	894
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.chicken":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	922
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	930
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cooked_mutton":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	958
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	966
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.mutton":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	994
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	1002
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cooked_rabbit":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	1030
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	1038
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.rabbit":	{
 		"icon_pos":	{
-			"x":	850,
+			"x":	650,
 			"y":	1066
-		},
-		"text_pos":	{
-			"x":	886,
-			"y":	1074
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cooked_cod":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	706
-		},
-		"text_pos":	{
-			"x":	1036,
-			"y":	714
+			"x":	650,
+			"y":	1102
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cod":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	742
-		},
-		"text_pos":	{
-			"x":	1036,
-			"y":	750
+			"x":	650,
+			"y":	1138
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.tropical_fish":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	778
-		},
-		"text_pos":	{
-			"x":	1036,
-			"y":	786
+			"x":	780,
+			"y":	706
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cooked_salmon":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	814
-		},
-		"text_pos":	{
-			"x":	1036,
-			"y":	822
+			"x":	780,
+			"y":	742
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.salmon":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	850
-		},
-		"text_pos":	{
-			"x":	1036,
-			"y":	858
+			"x":	780,
+			"y":	778
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.pufferfish":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	1101
+			"x":	780,
+			"y":	814
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.cookie":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	706
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	714
+			"x":	780,
+			"y":	850
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.pumpkin_pie":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	742
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	750
+			"x":	780,
+			"y":	886
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.apple":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	778
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	786
+			"x":	780,
+			"y":	922
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.golden_apple":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	814
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	822
+			"x":	780,
+			"y":	958
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.enchanted_golden_apple":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	850
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	858
+			"x":	780,
+			"y":	994
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.golden_carrot":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	886
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	894
+			"x":	780,
+			"y":	1030
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.carrot":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	922
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	930
+			"x":	780,
+			"y":	1066
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.melon_slice":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	958
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	966
+			"x":	780,
+			"y":	1102
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.baked_potato":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	994
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	1002
+			"x":	780,
+			"y":	1138
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.potato":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	1030
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	1038
+			"x":	910,
+			"y":	706
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.poisonous_potato":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	1066
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	1074
+			"x":	910,
+			"y":	742
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.beetroot":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	1102
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	1110
+			"x":	910,
+			"y":	778
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.sweet_berries":	{
 		"icon_pos":	{
-			"x":	1145,
-			"y":	1138
-		},
-		"text_pos":	{
-			"x":	1181,
-			"y":	1146
+			"x":	910,
+			"y":	814
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.chorus_fruit":	{
 		"icon_pos":	{
-			"x":	852,
-			"y":	1099
-		},
-		"text_pos":	{
-			"x":	888,
-			"y":	1107
+			"x":	910,
+			"y":	850
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.mushroom_stew":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	997
+			"x":	910,
+			"y":	886
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.suspicious_stew":	{
 		"icon_pos":	{
-			"x":	10070,
-			"y":	1136
+			"x":	910,
+			"y":	922
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.rabbit_stew":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	1033
+			"x":	910,
+			"y":	958
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.beetroot_soup":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	1069
+			"x":	910,
+			"y":	994
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.dried_kelp":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	887
+			"x":	910,
+			"y":	1030
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.rotten_flesh":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	923
+			"x":	910,
+			"y":	1066
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.spider_eye":	{
 		"icon_pos":	{
-			"x":	1000,
-			"y":	959
+			"x":	910,
+			"y":	1102
 		}
 	},
 	"advancement.minecraft.husbandry.balanced_diet.criteria.honey_bottle":	{
 		"icon_pos":	{
-			"x":	851,
-			"y":	1134
-		},
-		"text_pos":	{
-			"x":	887,
-			"y":	1143
+			"x":	910,
+			"y":	1138
 		}
 	},
 	"advancement.minecraft.husbandry.complete_catalogue":	{
 		"icon_pos":	{
-			"x":	200,
+			"x":	140,
 			"y":	560
 		}
 	},
@@ -953,692 +829,424 @@
 	},
 	"advancement.minecraft.adventure.adventuring_time":	{
 		"icon_pos":	{
-			"x":	1330,
+			"x":	1060,
 			"y":	560
 		},
 		"text_pos":	{
-			"x":	1368,
+			"x":	1098,
 			"y":	660
 		},
 		"progress_pos":	{
-			"x":	1355,
+			"x":	1085,
 			"y":	680
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:plains":	{
 		"icon_pos":	{
-			"x":	1330,
+			"x":	1060,
 			"y":	706
-		},
-		"text_pos":	{
-			"x":	1366,
-			"y":	714
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:forest":	{
 		"icon_pos":	{
-			"x":	1330,
+			"x":	1060,
 			"y":	742
-		},
-		"text_pos":	{
-			"x":	1366,
-			"y":	750
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:wooded_hills":	{
 		"icon_pos":	{
-			"x":	1330,
+			"x":	1060,
 			"y":	778
-		},
-		"text_pos":	{
-			"x":	1366,
-			"y":	786
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:birch_forest":	{
 		"icon_pos":	{
-			"x":	1330,
+			"x":	1060,
 			"y":	814
-		},
-		"text_pos":	{
-			"x":	1366,
-			"y":	822
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:birch_forest_hills":	{
 		"icon_pos":	{
-			"x":	1330,
+			"x":	1060,
 			"y":	850
-		},
-		"text_pos":	{
-			"x":	1366,
-			"y":	858
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:dark_forest":	{
 		"icon_pos":	{
-			"x":	1330,
+			"x":	1060,
 			"y":	886
-		},
-		"text_pos":	{
-			"x":	1366,
-			"y":	894
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:swamp":	{
 		"icon_pos":	{
-			"x":	1330,
+			"x":	1060,
 			"y":	922
-		},
-		"text_pos":	{
-			"x":	1366,
-			"y":	930
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:taiga":	{
 		"icon_pos":	{
-			"x":	1493,
+			"x":	1060,
 			"y":	958
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	966
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:taiga_hills":	{
 		"icon_pos":	{
-			"x":	1493,
+			"x":	1060,
 			"y":	994
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	1002
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:giant_tree_taiga":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	1029
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	1037
+			"x":	1060,
+			"y":	1030
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:giant_tree_taiga_hills":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	1065
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	1073
+			"x":	1060,
+			"y":	1066
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:snowy_taiga":	{
 		"icon_pos":	{
-			"x":	1491,
-			"y":	1101
-		},
-		"text_pos":	{
-			"x":	1527,
-			"y":	1109
+			"x":	1060,
+			"y":	1102
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:snowy_taiga_hills":	{
 		"icon_pos":	{
-			"x":	1491,
-			"y":	1137
-		},
-		"text_pos":	{
-			"x":	1527,
-			"y":	1145
+			"x":	1060,
+			"y":	1138
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:snowy_tundra":	{
 		"icon_pos":	{
-			"x":	1491,
-			"y":	1175
-		},
-		"text_pos":	{
-			"x":	1527,
-			"y":	1183
+			"x":	1060,
+			"y":	1174
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:snowy_mountains":	{
 		"icon_pos":	{
-			"x":	1491,
-			"y":	1211
-		},
-		"text_pos":	{
-			"x":	1527,
-			"y":	1219
+			"x":	1193,
+			"y":	706
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:snowy_beach":	{
 		"icon_pos":	{
-			"x":	1491,
-			"y":	1247
-		},
-		"text_pos":	{
-			"x":	1527,
-			"y":	1255
+			"x":	1193,
+			"y":	742
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:frozen_river":	{
 		"icon_pos":	{
-			"x":	1491,
-			"y":	1283
-		},
-		"text_pos":	{
-			"x":	1527,
-			"y":	1291
+			"x":	1193,
+			"y":	778
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:river":	{
 		"icon_pos":	{
-			"x":	1331,
-			"y":	959
-		},
-		"text_pos":	{
-			"x":	1367,
-			"y":	967
+			"x":	1193,
+			"y":	814
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:desert":	{
 		"icon_pos":	{
-			"x":	1331,
-			"y":	995
-		},
-		"text_pos":	{
-			"x":	1367,
-			"y":	1003
+			"x":	1193,
+			"y":	850
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:desert_hills":	{
 		"icon_pos":	{
-			"x":	1331,
-			"y":	1031
-		},
-		"text_pos":	{
-			"x":	1367,
-			"y":	1039
+			"x":	1193,
+			"y":	886
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:savanna":	{
 		"icon_pos":	{
-			"x":	1331,
-			"y":	1067
-		},
-		"text_pos":	{
-			"x":	1367,
-			"y":	1075
+			"x":	1193,
+			"y":	922
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:savanna_plateau":	{
 		"icon_pos":	{
-			"x":	1331,
-			"y":	1103
-		},
-		"text_pos":	{
-			"x":	1367,
-			"y":	1111
+			"x":	1193,
+			"y":	958
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:jungle":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	706
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	714
+			"x":	1193,
+			"y":	994
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:jungle_edge":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	742
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	750
+			"x":	1193,
+			"y":	1030
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:jungle_hills":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	778
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	786
+			"x":	1193,
+			"y":	1066
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:bamboo_jungle":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	814
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	822
+			"x":	1193,
+			"y":	1102
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:bamboo_jungle_hills":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	850
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	858
+			"x":	1193,
+			"y":	1138
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:stone_shore":	{
 		"icon_pos":	{
-			"x":	1332,
-			"y":	1136
-		},
-		"text_pos":	{
-			"x":	1368,
-			"y":	1144
+			"x":	1193,
+			"y":	1174
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:mountains":	{
 		"icon_pos":	{
-			"x":	1332,
-			"y":	1172
-		},
-		"text_pos":	{
-			"x":	1368,
-			"y":	1180
+			"x":	1326,
+			"y":	706
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:wooded_mountains":	{
 		"icon_pos":	{
-			"x":	1332,
-			"y":	1208
-		},
-		"text_pos":	{
-			"x":	1368,
-			"y":	1216
+			"x":	1326,
+			"y":	742
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:badlands":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	886
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	894
+			"x":	1326,
+			"y":	778
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:badlands_plateau":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	922
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	930
+			"x":	1326,
+			"y":	814
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:wooded_badlands_plateau":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	958
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	966
+			"x":	1326,
+			"y":	850
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:mushroom_fields":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	994
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	1002
+			"x":	1326,
+			"y":	886
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:mushroom_field_shore":	{
 		"icon_pos":	{
-			"x":	1673,
-			"y":	1030
-		},
-		"text_pos":	{
-			"x":	1709,
-			"y":	1038
+			"x":	1326,
+			"y":	922
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:beach":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	706
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	714
+			"x":	1326,
+			"y":	958
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:warm_ocean":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	742
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	750
+			"x":	1326,
+			"y":	994
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:lukewarm_ocean":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	778
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	786
+			"x":	1326,
+			"y":	1030
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:deep_lukewarm_ocean":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	814
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	823
+			"x":	1326,
+			"y":	1066
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:cold_ocean":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	850
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	858
+			"x":	1326,
+			"y":	1102
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:deep_cold_ocean":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	886
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	894
+			"x":	1326,
+			"y":	1138
 		}
 	},
 	"advancement.minecraft.adventure.adventuring_time.criteria.minecraft:deep_frozen_ocean":	{
 		"icon_pos":	{
-			"x":	1493,
-			"y":	922
-		},
-		"text_pos":	{
-			"x":	1529,
-			"y":	930
+			"x":	1326,
+			"y":	1174
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	560
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:creeper":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	706
-		},
-		"text_pos":	{
-			"x":	437,
-			"y":	715
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:zombie":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	742
-		},
-		"text_pos":	{
-			"x":	436,
-			"y":	750
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:skeleton":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	778
-		},
-		"text_pos":	{
-			"x":	437,
-			"y":	787
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:husk":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	814
-		},
-		"text_pos":	{
-			"x":	436,
-			"y":	822
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:drowned":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	850
-		},
-		"text_pos":	{
-			"x":	437,
-			"y":	859
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:stray":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	886
-		},
-		"text_pos":	{
-			"x":	436,
-			"y":	894
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:spider":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	922
-		},
-		"text_pos":	{
-			"x":	436,
-			"y":	930
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:cave_spider":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	958
-		},
-		"text_pos":	{
-			"x":	437,
-			"y":	967
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:enderman":	{
 		"icon_pos":	{
-			"x":	400,
+			"x":	290,
 			"y":	994
-		},
-		"text_pos":	{
-			"x":	437,
-			"y":	1003
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:slime":	{
 		"icon_pos":	{
-			"x":	398,
-			"y":	1028
-		},
-		"text_pos":	{
-			"x":	434,
-			"y":	1036
+			"x":	405,
+			"y":	706
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:magma_cube":	{
 		"icon_pos":	{
-			"x":	398,
-			"y":	1064
-		},
-		"text_pos":	{
-			"x":	434,
-			"y":	1072
+			"x":	405,
+			"y":	742
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:ghast":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	706
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	714
+			"x":	405,
+			"y":	778
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:blaze":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	742
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	750
+			"x":	405,
+			"y":	814
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:wither_skeleton":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	778
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	786
+			"x":	405,
+			"y":	850
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:zombie_pigman":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	814
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	822
+			"x":	405,
+			"y":	886
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:silverfish":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	850
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	858
+			"x":	405,
+			"y":	922
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:shulker":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	886
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	894
+			"x":	405,
+			"y":	958
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:phantom":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	922
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	930
+			"x":	405,
+			"y":	994
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:guardian":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	958
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	966
+			"x":	520,
+			"y":	706
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:zombie_villager":	{
 		"icon_pos":	{
-			"x":	535,
-			"y":	994
-		},
-		"text_pos":	{
-			"x":	571,
-			"y":	1002
+			"x":	520,
+			"y":	742
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:witch":	{
 		"icon_pos":	{
-			"x":	677,
-			"y":	706
-		},
-		"text_pos":	{
-			"x":	713,
-			"y":	714
+			"x":	520,
+			"y":	778
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:pillager":	{
 		"icon_pos":	{
-			"x":	677,
-			"y":	743
-		},
-		"text_pos":	{
-			"x":	713,
-			"y":	751
+			"x":	520,
+			"y":	814
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:vindicator":	{
 		"icon_pos":	{
-			"x":	677,
-			"y":	779
-		},
-		"text_pos":	{
-			"x":	713,
-			"y":	787
+			"x":	520,
+			"y":	850
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:evoker":	{
 		"icon_pos":	{
-			"x":	677,
-			"y":	815
-		},
-		"text_pos":	{
-			"x":	713,
-			"y":	823
+			"x":	520,
+			"y":	886
 		}
 	},
 	"advancement.minecraft.adventure.kill_all_mobs.criteria.minecraft:ravager":	{
 		"icon_pos":	{
-			"x":	677,
-			"y":	851
-		},
-		"text_pos":	{
-			"x":	713,
-			"y":	859
+			"x":	520,
+			"y":	922
 		}
 	},
 	"advancement.minecraft.husbandry.safely_harvest_honey":	{
@@ -1671,24 +1279,6 @@
 			"y":	70
 		}
 	},
-	"stat.stat:drowneds_killed":	{
-		"icon_pos":	{
-			"x":	1020,
-			"y":	70
-		}
-	},
-	"stat.stat:wither_skeletons_killed":	{
-		"icon_pos":	{
-			"x":	1020,
-			"y":	210
-		}
-	},
-	"stat.stat:bee_nests_picked_up":	{
-		"icon_pos":	{
-			"x":	1020,
-			"y":	350
-		}
-	},
 	"multi_stage_goal.ms_goal:beacon":	{
 		"icon_pos":	{
 			"x":	745,
@@ -1717,6 +1307,301 @@
 		"icon_pos":	{
 			"x":	875,
 			"y":	350
+		}
+	},
+	"stat.dedication_summary":	{
+		"icon_pos":	{
+			"x":	1005,
+			"y":	210
+		}
+	},
+	"stat.stat:post_run_general":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_general.criteria.calc:km_flown":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_general.criteria.minecraft:used/minecraft:bread":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_general.criteria.minecraft:custom/minecraft:enchant_item":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_general.criteria.minecraft:used/minecraft:ender_pearl":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_general.criteria.calc:temples":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_kills":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_kills.criteria.minecraft:killed/minecraft:creeper":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_kills.criteria.minecraft:killed/minecraft:drowned":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_kills.criteria.minecraft:killed/minecraft:wither_skeleton":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_kills.criteria.calc:fish":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_kills.criteria.minecraft:killed/minecraft:phantom":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_mined":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_mined.criteria.minecraft:mined/minecraft:netherrack":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_mined.criteria.minecraft:mined/minecraft:ender_chest":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_mined.criteria.minecraft:mined/minecraft:lectern":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		}
+	},
+	"stat.stat:post_run_mined.criteria.minecraft:picked_up/minecraft:sugar_cane":	{
+		"icon_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"text_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
+		},
+		"progress_pos":	{
+			"x":	-3000,
+			"y":	-3000,
+			"hidden":	true
 		}
 	},
 	"decorations":	[{
