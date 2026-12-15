@@ -95,7 +95,7 @@ void get_loose_file_path(const char *file_name, char *out, size_t out_size);
 // TODO: ONLY UPDATE PKGBUILD FOR RELEASES!!! FOR BIG RELEASES EDIT metainfo.xml MANUALLY
 #define ADVANCELY_VERSION "v1.8.1" // vMAJOR.MINOR.PATCH // Update this always, SAME FORMAT ON RELEASE TAG!
 // PRIVATE BUILD SWITCH: 1 = unofficial build without the overlay's promo/socials/donation text, only for
-// people the dev hands it to personally. NEVER commit or release this as 1. CMake refuses to build it in CI.
+// people I hand it to personally. NEVER release this as 1. CI still builds it, but flags the run with a warning.
 #define ADVANCELY_PRIVATE_NO_PROMO_BUILD 0
 #if ADVANCELY_PRIVATE_NO_PROMO_BUILD
 #pragma message("WARNING: ADVANCELY_PRIVATE_NO_PROMO_BUILD is ON (main.h). Private build only, set it back to 0!")

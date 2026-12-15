@@ -33,8 +33,9 @@ else ()
 endif ()
 
 if (MAIN_H_CONTENTS MATCHES "#define ADVANCELY_PRIVATE_NO_PROMO_BUILD 1")
-    if (DEFINED ENV{CI} OR DEFINED ENV{GITHUB_ACTIONS})
-        message(FATAL_ERROR "ADVANCELY_PRIVATE_NO_PROMO_BUILD is 1 in source/main.h. Private builds must never be built by CI or released.")
+    if (DEFINED ENV{GITHUB_ACTIONS})
+        execute_process(COMMAND ${CMAKE_COMMAND} -E echo
+                "::warning title=Private no-promo build::ADVANCELY_PRIVATE_NO_PROMO_BUILD is 1 in source/main.h. These artifacts are private, never release them!")
     endif ()
     message(WARNING "\n########################################################\n"
             "  PRIVATE NO-PROMO BUILD IS ON (source/main.h)\n"

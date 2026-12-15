@@ -288,7 +288,7 @@
 	"multi_stage_goal.ms_goal:bees.stage.4":	"繁殖蜜蜂",
 	"multi_stage_goal.ms_goal:bees.stage.final":	"蜜蜂完成！",
 	"decoration.aatool_overlay":	"将鼠标悬停于此，按 AATool 的样式设置叠加层",
-	"decoration.aatool_overlay.desc":	"在设置窗口中点击 \"Load Preset\"，然后选择 \"1.16.1 AATool\"。",
+	"decoration.aatool_overlay.desc":	"在设置窗口中，首先在预设下拉菜单中选择 \"1.16.1 AATool\"，然后点击 \"Load Preset\"，再按两次 ENTER 以应用预设设置。",
 	"decoration.credits_zesskyo":	"模板由 Zesskyo 制作",
 	"decoration.credits_kittymmeow":	"模板由 kittymmeow 制作"
 }

@@ -342,7 +342,7 @@
 	"multi_stage_goal.ms_goal:bees.stage.final": "Bees Done",
 	"multi_stage_goal.ms_goal:bees.stage.final.overlay": "Done With Bees",
 	"decoration.aatool_overlay": "Hover here to set up the overlay like AATool",
-	"decoration.aatool_overlay.desc": "In the Settings window, click \"Load Preset\" and pick \"1.16.1 AATool\".",
+	"decoration.aatool_overlay.desc": "In the Settings window, FIRST select \"1.16.1 AATool\" in the preset dropdown, then click \"Load Preset\" and press ENTER twice to apply the preset settings.",
 	"decoration.credits_zesskyo": "Template by Zesskyo",
 	"decoration.credits_kittymmeow": "Template by kittymmeow"
 }

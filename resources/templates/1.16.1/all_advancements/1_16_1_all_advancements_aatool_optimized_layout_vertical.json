@@ -2092,6 +2092,14 @@
 				"y":	1773
 			}
 		}, {
+			"id":	"aatool_overlay",
+			"type":	"text_header",
+			"pos":	{
+				"x":	-12,
+				"y":	-18,
+				"anchor":	6
+			}
+		}, {
 			"id":	"credits_kittymmeow",
 			"type":	"text_header",
 			"pos":	{
