@@ -3165,7 +3165,7 @@ static int count_all_icon_hashes(Tracker *t, IconHashCounter **counts, int capac
     if (!categories) return current_unique_count;
 
     for (int i = 0; i < cat_count; i++) {
-        if (categories[i]->is_single_stat_category) continue;
+        if (categories[i]->is_single_stat_category || categories[i]->is_post_run) continue;
 
         // If the parent category is hidden, children should not contribute to shared count (not visible)
         if (categories[i]->is_hidden) continue;
@@ -3214,7 +3214,7 @@ static void flag_shared_icons_by_hash(IconHashCounter *counts, int unique_count,
     if (!categories) return;
 
     for (int i = 0; i < cat_count; i++) {
-        if (categories[i]->is_single_stat_category) continue;
+        if (categories[i]->is_single_stat_category || categories[i]->is_post_run) continue;
 
         // Skip processing hidden parents here as well, children are also hidden
         if (categories[i]->is_hidden) continue;

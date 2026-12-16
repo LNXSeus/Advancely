@@ -15352,7 +15352,8 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "Gets its own section in the automatic tracker layout.\n"
                                      "Ticking this also ticks 'Row 2', so it alternates with the\n"
                                      "supporters on the overlay instead of making the 3rd row scroll.\n"
-                                     "Sub-stats of a post-run stat never appear in the overlay's 1st row.",
+                                     "Sub-stats of a post-run stat never appear in the overlay's 1st row\n"
+                                     "and don't count towards shared icons.",
                                      stat_cat.is_simple_stat ? "stat" : "multi-stat");
                             ImGui::SetTooltip("%s", post_run_tooltip_buffer);
                         }
