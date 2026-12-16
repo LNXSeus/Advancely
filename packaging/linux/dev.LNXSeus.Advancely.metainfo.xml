@@ -17,7 +17,7 @@
   <releases>
     <release version="1.9.0" date="2026-12-18">
       <description>
-        <p>The Template Overhaul Update: reworked official templates, calculated stats, post-run stats and stages that can be completed in any order.</p>
+        <p>The Anniversary Update, one year after the full release: reworked official templates, calculated stats, post-run stats and stages that can be completed in any order.</p>
         <ul>
           <li>Calculated stats: a stat or sub-stat can take its value from a formula over other game stats, with a live result in the template editor. Works in every version, with Hermes and in co-op.</li>
           <li>Post-run stats: stats that only show up once the run is completed and never count towards progress, on the tracker and the overlay.</li>
