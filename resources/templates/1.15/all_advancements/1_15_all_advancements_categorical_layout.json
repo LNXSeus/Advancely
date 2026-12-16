@@ -1738,7 +1738,7 @@
 			"y":	165
 		}
 	},
-	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:obsidian":	{
+	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:lapis_lazuli":	{
 		"text_pos":	{
 			"x":	-3000,
 			"y":	-3000,
@@ -1750,7 +1750,7 @@
 			"anchor":	3
 		}
 	},
-	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:lapis_lazuli":	{
+	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:redstone":	{
 		"text_pos":	{
 			"x":	-3000,
 			"y":	-3000,
@@ -1762,25 +1762,13 @@
 			"anchor":	3
 		}
 	},
-	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:redstone":	{
-		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
-		},
-		"progress_pos":	{
-			"x":	510,
-			"y":	405,
-			"anchor":	3
-		}
-	},
 	"stat.early_game_items.criteria.minecraft:picked_up/minecraft:cod":	{
 		"text_pos":	{
 			"hidden":	true
 		},
 		"progress_pos":	{
 			"x":	510,
-			"y":	441,
+			"y":	405,
 			"anchor":	3
 		}
 	},
@@ -1790,7 +1778,7 @@
 		},
 		"progress_pos":	{
 			"x":	510,
-			"y":	477,
+			"y":	441,
 			"anchor":	3
 		}
 	},
@@ -1933,18 +1921,6 @@
 			"anchor":	3
 		}
 	},
-	"stat.fortress.criteria.minecraft:picked_up/minecraft:blaze_rod":	{
-		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
-		},
-		"progress_pos":	{
-			"x":	935,
-			"y":	904,
-			"anchor":	3
-		}
-	},
 	"stat.fortress.criteria.minecraft:picked_up/minecraft:nether_wart":	{
 		"text_pos":	{
 			"x":	-3000,
@@ -1953,7 +1929,7 @@
 		},
 		"progress_pos":	{
 			"x":	935,
-			"y":	940,
+			"y":	904,
 			"anchor":	3
 		}
 	},
@@ -2157,10 +2133,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"early_game_items",
-					"type":	"stat"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:obsidian",
-					"parent_root":	"early_game_items",
 					"type":	"stat"
 				}, {
 					"root_name":	"minecraft:picked_up/minecraft:lapis_lazuli",
@@ -2446,10 +2418,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"minecraft:picked_up/minecraft:skull",
-					"parent_root":	"fortress",
-					"type":	"stat"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:blaze_rod",
 					"parent_root":	"fortress",
 					"type":	"stat"
 				}, {

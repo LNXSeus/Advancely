@@ -2265,11 +2265,6 @@
 			"hidden":	true
 		}
 	},
-	"stat.fortress_items.criteria.minecraft:picked_up/minecraft:blaze_rod":	{
-		"progress_pos":	{
-			"hidden":	true
-		}
-	},
 	"stat.fortress_items.criteria.minecraft:picked_up/minecraft:nether_wart":	{
 		"progress_pos":	{
 			"hidden":	true
@@ -2502,10 +2497,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"minecraft:picked_up/minecraft:wither_skeleton_skull",
-					"parent_root":	"fortress_items",
-					"type":	"stat"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:blaze_rod",
 					"parent_root":	"fortress_items",
 					"type":	"stat"
 				}, {

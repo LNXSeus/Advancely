@@ -1274,7 +1274,7 @@
 			"y":	105
 		}
 	},
-	"stat.early_game_items.criteria.stat.pickup.minecraft.obsidian":	{
+	"stat.early_game_items.criteria.stat.pickup.minecraft.lapis_lazuli":	{
 		"text_pos":	{
 			"x":	-3000,
 			"y":	-3000,
@@ -1286,18 +1286,6 @@
 			"anchor":	3
 		}
 	},
-	"stat.early_game_items.criteria.stat.pickup.minecraft.lapis_lazuli":	{
-		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
-		},
-		"progress_pos":	{
-			"x":	370,
-			"y":	309,
-			"anchor":	3
-		}
-	},
 	"stat.early_game_items.criteria.stat.pickup.minecraft.redstone":	{
 		"text_pos":	{
 			"x":	-3000,
@@ -1306,7 +1294,7 @@
 		},
 		"progress_pos":	{
 			"x":	370,
-			"y":	345,
+			"y":	309,
 			"anchor":	3
 		}
 	},
@@ -1352,18 +1340,6 @@
 			"anchor":	3
 		}
 	},
-	"stat.fortress.criteria.stat.pickup.minecraft.blaze_rod":	{
-		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
-		},
-		"progress_pos":	{
-			"x":	795,
-			"y":	804,
-			"anchor":	3
-		}
-	},
 	"stat.fortress.criteria.stat.pickup.minecraft.nether_wart":	{
 		"text_pos":	{
 			"x":	-3000,
@@ -1372,7 +1348,7 @@
 		},
 		"progress_pos":	{
 			"x":	795,
-			"y":	840,
+			"y":	804,
 			"anchor":	3
 		}
 	},
@@ -1518,10 +1494,6 @@
 					"parent_root":	"hdwgh_summary",
 					"type":	"stat"
 				}, {
-					"root_name":	"stat.pickup.minecraft.obsidian",
-					"parent_root":	"early_game_items",
-					"type":	"stat"
-				}, {
 					"root_name":	"stat.pickup.minecraft.lapis_lazuli",
 					"parent_root":	"early_game_items",
 					"type":	"stat"
@@ -1566,7 +1538,7 @@
 					"parent_root":	"hdwgh_summary",
 					"type":	"stat"
 				}, {
-					"root_name":	"hdwgh_summary",
+					"root_name":	"hdwgh",
 					"parent_root":	"hdwgh_summary",
 					"type":	"stat"
 				}, {
@@ -1748,10 +1720,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"stat.pickup.minecraft.skull",
-					"parent_root":	"fortress",
-					"type":	"stat"
-				}, {
-					"root_name":	"stat.pickup.minecraft.blaze_rod",
 					"parent_root":	"fortress",
 					"type":	"stat"
 				}, {

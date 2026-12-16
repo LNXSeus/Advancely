@@ -15,6 +15,21 @@
   </screenshots>
   <url type="homepage">https://github.com/LNXSeus/Advancely</url>
   <releases>
+    <release version="1.9.0" date="2026-12-18">
+      <description>
+        <p>The Template Overhaul Update: reworked official templates, calculated stats, post-run stats and stages that can be completed in any order.</p>
+        <ul>
+          <li>Calculated stats: a stat or sub-stat can take its value from a formula over other game stats, with a live result in the template editor. Works in every version, with Hermes and in co-op.</li>
+          <li>Post-run stats: stats that only show up once the run is completed and never count towards progress, on the tracker and the overlay.</li>
+          <li>Multi-stage goals: stages can be grouped to be completed in any order, and stages completed early count right away.</li>
+          <li>Overlay: long goal names wrap into a second line, goals can have a separate overlay name, hidden goals can be shown per goal type, and supporters appear from highest to lowest donation.</li>
+          <li>Templates: a reworked 3rd row and post-run stats in all AATool templates and in 1.12 to 1.15, new optimized 1.12 and 1.13 templates, manual layouts for 1.0 to 1.6.4 and 1.14, and all new 26.4 item textures.</li>
+          <li>Speedrunning rule A.11.1.a: the template editor now points out that statistics must not track items relevant to the any% part of a run.</li>
+          <li>Settings and tracker: new default fonts, a settings button, Shift+R resets the camera, and a warning if Hermes is enabled without its mods.</li>
+          <li>Fixes: settings.json is no longer wiped after a failed read, the overlay keeps scrolling after several days, Hermes works after switching accounts, and a new world resets the run completion.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.8.1" date="2026-11-03">
       <description>
         <p>Quality of life for the template editor and settings, a categorical settings preset by ScrambledMC and new 26.3/26.4 content.</p>

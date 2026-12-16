@@ -93,7 +93,7 @@ void get_loose_file_path(const char *file_name, char *out, size_t out_size);
 // This is the version that gets compared with the latest release tag on GitHub
 // This automatically applies versioning to metainfo.xml through GitHub Actions.
 // TODO: ONLY UPDATE PKGBUILD FOR RELEASES!!! FOR BIG RELEASES EDIT metainfo.xml MANUALLY
-#define ADVANCELY_VERSION "v1.8.1" // vMAJOR.MINOR.PATCH // Update this always, SAME FORMAT ON RELEASE TAG!
+#define ADVANCELY_VERSION "v1.9.0" // vMAJOR.MINOR.PATCH // Update this always, SAME FORMAT ON RELEASE TAG!
 // PRIVATE BUILD SWITCH: 1 = unofficial build without the overlay's promo/socials/donation text, only for
 // people I hand it to personally. NEVER release this as 1. CI still builds it, but flags the run with a warning.
 #define ADVANCELY_PRIVATE_NO_PROMO_BUILD 0

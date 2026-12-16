@@ -921,16 +921,6 @@
 			"in_2nd_row":	true,
 			"hide_substats_in_row1":	true,
 			"criteria":	{
-				"minecraft:picked_up/minecraft:obsidian":	{
-					"icon":	"blocks/Obsidian_JE3_BE2.png",
-					"hidden":	true,
-					"target":	-1,
-					"linked_goals":	[{
-							"root_name":	"minecraft:picked_up/minecraft:obsidian",
-							"parent_root":	"stat_complete_helper",
-							"type":	"stat"
-						}]
-				},
 				"minecraft:picked_up/minecraft:lapis_lazuli":	{
 					"icon":	"items/lapis_lazuli_1.13.png",
 					"hidden":	true,
@@ -1094,20 +1084,6 @@
 							"type":	"advancement"
 						}]
 				},
-				"minecraft:picked_up/minecraft:blaze_rod":	{
-					"icon":	"items/blaze_rod_1.0.png",
-					"hidden":	true,
-					"target":	3,
-					"linked_goals":	[{
-							"root_name":	"brew_potions",
-							"parent_root":	"hdwgh_summary",
-							"type":	"stat"
-						}, {
-							"root_name":	"minecraft:crafted/minecraft:end_crystal",
-							"parent_root":	"stat_complete_helper",
-							"type":	"stat"
-						}]
-				},
 				"minecraft:picked_up/minecraft:nether_wart":	{
 					"icon":	"items/nether_wart_1.0.png",
 					"hidden":	true,
@@ -1129,17 +1105,6 @@
 					"target":	4,
 					"linked_goals":	[{
 							"root_name":	"minecraft:end/respawn_dragon",
-							"type":	"advancement"
-						}]
-				},
-				"minecraft:picked_up/minecraft:obsidian":	{
-					"icon":	"blocks/Obsidian_JE3_BE2.png",
-					"target":	24,
-					"linked_goals":	[{
-							"root_name":	"minecraft:nether/fast_travel",
-							"type":	"advancement"
-						}, {
-							"root_name":	"minecraft:story/enchant_item",
 							"type":	"advancement"
 						}]
 				},
@@ -1402,10 +1367,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"early_game_items",
-					"type":	"stat"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:obsidian",
-					"parent_root":	"early_game_items",
 					"type":	"stat"
 				}, {
 					"root_name":	"minecraft:picked_up/minecraft:lapis_lazuli",
@@ -1957,10 +1918,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"minecraft:picked_up/minecraft:skull",
-					"parent_root":	"fortress",
-					"type":	"stat"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:blaze_rod",
 					"parent_root":	"fortress",
 					"type":	"stat"
 				}, {

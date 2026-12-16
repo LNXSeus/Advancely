@@ -2831,7 +2831,7 @@
 			"y":	180
 		}
 	},
-	"stat.early_items.criteria.minecraft:picked_up/minecraft:ender_pearl":	{
+	"stat.early_items.criteria.minecraft:picked_up/minecraft:lapis_lazuli":	{
 		"text_pos":	{
 			"x":	-3000,
 			"y":	-3000,
@@ -2843,7 +2843,7 @@
 			"anchor":	3
 		}
 	},
-	"stat.early_items.criteria.minecraft:picked_up/minecraft:obsidian":	{
+	"stat.early_items.criteria.minecraft:picked_up/minecraft:redstone":	{
 		"text_pos":	{
 			"x":	-3000,
 			"y":	-3000,
@@ -2855,7 +2855,7 @@
 			"anchor":	3
 		}
 	},
-	"stat.early_items.criteria.minecraft:picked_up/minecraft:lapis_lazuli":	{
+	"stat.early_items.criteria.minecraft:picked_up/minecraft:raw_copper":	{
 		"text_pos":	{
 			"x":	-3000,
 			"y":	-3000,
@@ -2867,7 +2867,7 @@
 			"anchor":	3
 		}
 	},
-	"stat.early_items.criteria.minecraft:picked_up/minecraft:redstone":	{
+	"stat.early_items.criteria.minecraft:picked_up/minecraft:cod":	{
 		"text_pos":	{
 			"x":	-3000,
 			"y":	-3000,
@@ -2879,30 +2879,6 @@
 			"anchor":	3
 		}
 	},
-	"stat.early_items.criteria.minecraft:picked_up/minecraft:raw_copper":	{
-		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
-		},
-		"progress_pos":	{
-			"x":	510,
-			"y":	492,
-			"anchor":	3
-		}
-	},
-	"stat.early_items.criteria.minecraft:picked_up/minecraft:cod":	{
-		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
-		},
-		"progress_pos":	{
-			"x":	510,
-			"y":	528,
-			"anchor":	3
-		}
-	},
 	"stat.early_items.criteria.minecraft:picked_up/minecraft:salmon":	{
 		"text_pos":	{
 			"x":	-3000,
@@ -2911,7 +2887,7 @@
 		},
 		"progress_pos":	{
 			"x":	510,
-			"y":	564,
+			"y":	492,
 			"anchor":	3
 		}
 	},
@@ -3073,18 +3049,6 @@
 			"anchor":	3
 		}
 	},
-	"stat.fortress_items.criteria.minecraft:picked_up/minecraft:blaze_rod":	{
-		"text_pos":	{
-			"x":	-3000,
-			"y":	-3000,
-			"hidden":	true
-		},
-		"progress_pos":	{
-			"x":	925,
-			"y":	904,
-			"anchor":	3
-		}
-	},
 	"stat.fortress_items.criteria.minecraft:picked_up/minecraft:nether_wart":	{
 		"text_pos":	{
 			"x":	-3000,
@@ -3093,7 +3057,7 @@
 		},
 		"progress_pos":	{
 			"x":	925,
-			"y":	940,
+			"y":	904,
 			"anchor":	3
 		}
 	},
@@ -3450,10 +3414,6 @@
 					"parent_root":	"fortress_items",
 					"type":	"stat"
 				}, {
-					"root_name":	"minecraft:picked_up/minecraft:blaze_rod",
-					"parent_root":	"fortress_items",
-					"type":	"stat"
-				}, {
 					"root_name":	"minecraft:picked_up/minecraft:nether_wart",
 					"parent_root":	"fortress_items",
 					"type":	"stat"
@@ -3700,14 +3660,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"early_items",
-					"type":	"stat"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:ender_pearl",
-					"parent_root":	"early_items",
-					"type":	"stat"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:obsidian",
-					"parent_root":	"early_items",
 					"type":	"stat"
 				}, {
 					"root_name":	"minecraft:picked_up/minecraft:lapis_lazuli",

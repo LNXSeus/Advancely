@@ -861,30 +861,6 @@
 			"in_2nd_row":	true,
 			"hide_substats_in_row1":	true,
 			"criteria":	{
-				"stat.pickup.minecraft.obsidian":	{
-					"icon":	"blocks/Obsidian_JE3_BE2.png",
-					"hidden":	true,
-					"target":	1,
-					"hide_progress":	true,
-					"linked_goals":	[{
-							"root_name":	"stat.pickup.minecraft.obsidian",
-							"parent_root":	"stat_complete_helper",
-							"type":	"stat"
-						}]
-				},
-				"stat.pickup.minecraft.gold_ingot":	{
-					"icon":	"items/gold_ingot_1.0.png",
-					"hidden":	true,
-					"target":	1,
-					"hide_progress":	true,
-					"linked_goals":	[{
-							"root_name":	"minecraft:husbandry/break_diamond_hoe",
-							"type":	"advancement"
-						}, {
-							"root_name":	"fishing",
-							"type":	"stat"
-						}]
-				},
 				"stat.pickup.minecraft.lapis_lazuli":	{
 					"icon":	"items/lapis_lazuli_1.13.png",
 					"hidden":	true,
@@ -981,21 +957,6 @@
 							"type":	"advancement"
 						}]
 				},
-				"stat.pickup.minecraft.blaze_rod":	{
-					"icon":	"items/blaze_rod_1.0.png",
-					"hidden":	true,
-					"target":	1,
-					"hide_progress":	true,
-					"linked_goals":	[{
-							"root_name":	"brew_potions",
-							"parent_root":	"hdwgh_summary",
-							"type":	"stat"
-						}, {
-							"root_name":	"stat.craft.minecraft.end_crystal",
-							"parent_root":	"stat_complete_helper",
-							"type":	"stat"
-						}]
-				},
 				"stat.pickup.minecraft.nether_wart":	{
 					"icon":	"items/nether_wart_1.0.png",
 					"hidden":	true,
@@ -1020,19 +981,6 @@
 					"hide_progress":	true,
 					"linked_goals":	[{
 							"root_name":	"minecraft:end/respawn_dragon",
-							"type":	"advancement"
-						}]
-				},
-				"stat.pickup.minecraft.obsidian":	{
-					"icon":	"blocks/Obsidian_JE3_BE2.png",
-					"hidden":	true,
-					"target":	1,
-					"hide_progress":	true,
-					"linked_goals":	[{
-							"root_name":	"minecraft:nether/fast_travel",
-							"type":	"advancement"
-						}, {
-							"root_name":	"minecraft:story/enchant_item",
 							"type":	"advancement"
 						}]
 				},
@@ -1166,10 +1114,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"early_game_items",
-					"type":	"stat"
-				}, {
-					"root_name":	"stat.pickup.minecraft.obsidian",
-					"parent_root":	"early_game_items",
 					"type":	"stat"
 				}, {
 					"root_name":	"stat.pickup.minecraft.lapis_lazuli",
@@ -1654,10 +1598,6 @@
 					"type":	"stat"
 				}, {
 					"root_name":	"stat.pickup.minecraft.skull",
-					"parent_root":	"fortress",
-					"type":	"stat"
-				}, {
-					"root_name":	"stat.pickup.minecraft.blaze_rod",
 					"parent_root":	"fortress",
 					"type":	"stat"
 				}, {

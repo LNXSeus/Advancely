@@ -1268,16 +1268,6 @@
 			"y":	65
 		}
 	},
-	"stat.early_game_items.criteria.stat.pickup.minecraft.obsidian":	{
-		"progress_pos":	{
-			"hidden":	true
-		}
-	},
-	"stat.early_game_items.criteria.stat.pickup.minecraft.gold_ingot":	{
-		"progress_pos":	{
-			"hidden":	true
-		}
-	},
 	"stat.early_game_items.criteria.stat.pickup.minecraft.lapis_lazuli":	{
 		"progress_pos":	{
 			"hidden":	true
@@ -1316,11 +1306,6 @@
 		}
 	},
 	"stat.fortress.criteria.stat.pickup.minecraft.skull":	{
-		"progress_pos":	{
-			"hidden":	true
-		}
-	},
-	"stat.fortress.criteria.stat.pickup.minecraft.blaze_rod":	{
 		"progress_pos":	{
 			"hidden":	true
 		}
@@ -1472,10 +1457,6 @@
 					"parent_root":	"hdwgh_summary",
 					"type":	"stat"
 				}, {
-					"root_name":	"stat.pickup.minecraft.obsidian",
-					"parent_root":	"early_game_items",
-					"type":	"stat"
-				}, {
 					"root_name":	"stat.pickup.minecraft.lapis_lazuli",
 					"parent_root":	"early_game_items",
 					"type":	"stat"
@@ -1520,7 +1501,7 @@
 					"parent_root":	"hdwgh_summary",
 					"type":	"stat"
 				}, {
-					"root_name":	"hdwgh_summary",
+					"root_name":	"hdwgh",
 					"parent_root":	"hdwgh_summary",
 					"type":	"stat"
 				}],
@@ -1702,10 +1683,6 @@
 					"parent_root":	"fortress",
 					"type":	"stat"
 				}, {
-					"root_name":	"stat.pickup.minecraft.blaze_rod",
-					"parent_root":	"fortress",
-					"type":	"stat"
-				}, {
 					"root_name":	"stat.pickup.minecraft.nether_wart",
 					"parent_root":	"fortress",
 					"type":	"stat"
@@ -1871,7 +1848,7 @@
 					"root_name":	"egap_summary",
 					"type":	"custom"
 				}, {
-					"root_name":	"ms_goal:beacon",
+					"root_name":	"beacon_summary",
 					"type":	"multi_stage"
 				}],
 			"pos":	{
