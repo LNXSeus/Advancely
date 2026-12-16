@@ -209,6 +209,12 @@ static inline float effective_scroll_speed(bool custom_enabled, float custom_spe
     return custom_enabled ? custom_speed : global_speed;
 }
 
+// Shifts a row's scroll offset by less than a pixel so it reaches the next whole pixel on the same
+// frame as the reference row.
+static inline void sync_scroll_phase(double &offset, double reference) {
+    offset = reference - round(reference - offset);
+}
+
 // --- Scrolling conveyor belt ---------------------------------------------
 // A row of fixed-width tiles that scrolls horizontally. Each tile holds a
 // stable item index (into the row's ordered item list) or -1 for a gap. When
@@ -271,8 +277,10 @@ static int belt_step_active(int from, int dir, int F, const std::vector<char> &r
 }
 
 // Advances the belt one frame and fills `out` covering [left_bound, right_bound].
-// scroll_offset drives motion (its delta is the per-frame pixel movement); its
-// fractional part is preserved so every row snaps to whole pixels in sync.
+// scroll_offset drives motion (its delta is the per-frame pixel movement). Only whole
+// pixels of it are used: rows sharing a speed share its fractional part (see
+// sync_scroll_phase), so they all step on the same frame, and head_x can't collect
+// float rounding errors that would let the rows drift apart.
 // A cleared item keeps its tiles while it animates out: it crops over `crop_duration`
 // seconds and/or fades over `fade_duration` seconds, and becomes a gap once the longer
 // of the two is done. Both <= 0 clears instantly.
@@ -296,12 +304,12 @@ static void belt_update(ScrollBelt &b, double scroll_offset, float iw,
     // laid out in reverse order; that keeps items appearing in template order for
     // both scroll directions.
     int order = flow_right ? -1 : 1;
-    float frac = (float) (scroll_offset - floor(scroll_offset));
+    scroll_offset = floor(scroll_offset);
 
     // Reset on first use, template change, direction change or item-count change.
     if (!b.init || b.signature != signature || b.flow != flow || (int) b.clear_elapsed.size() != F) {
         b.tiles.clear();
-        b.head_x = left_bound + frac;
+        b.head_x = left_bound;
         b.prev_offset = scroll_offset;
         b.head_idx = b.tail_idx = -1;
         b.signature = signature;
@@ -369,7 +377,7 @@ static void belt_update(ScrollBelt &b, double scroll_offset, float iw,
     // still animating out are kept even when nothing spawnable remains.
     if (seed >= 0) {
         if (b.tiles.empty()) {
-            b.head_x = left_bound + frac;
+            b.head_x = left_bound;
             b.tiles.push_back(seed);
             b.head_idx = b.tail_idx = seed;
         }
@@ -2594,7 +2602,7 @@ struct CompactPromoState {
     // Completed-run showcase. Each supporter's emote is drawn once, when the run completes, so a
     // supporter always reappears with the same one - like the showcase in the other two modes.
     const char *emotes[NUM_SUPPORTERS > 0 ? NUM_SUPPORTERS : 1] = {nullptr};
-    std::vector<int> order; // supporter indices, reshuffled once every one of them has popped in
+    std::vector<int> order; // supporter indices from the highest to the lowest donation
     int pos = 0; // how far through `order` this pass has got
     int stat_pos = 0; // next post-run statistic to pop in (they take turns with the supporters)
     bool next_is_stat = false; // whether the next pop is a post-run statistic instead of a supporter
@@ -2617,18 +2625,13 @@ static float compact_supporter_hold(const AppSettings *settings) {
                : DEFAULT_COMPACT_STACK_HOLD_TIME;
 }
 
-// Reshuffles the running order so every supporter pops in once per pass, in a fresh random order.
-// Their emotes are NOT re-drawn here: those stay fixed for the whole completed run.
-static void compact_promo_shuffle_order(CompactPromoState &p) {
+// Supporters pop in from the highest to the lowest donation, then the next pass starts over.
+static void compact_promo_sort_order(CompactPromoState &p) {
     p.order.clear();
     for (int i = 0; i < NUM_SUPPORTERS; i++) p.order.push_back(i);
-    for (int i = (int) p.order.size() - 1; i > 0; i--) {
-        // Fisher-Yates
-        int j = rand() % (i + 1);
-        int tmp = p.order[i];
-        p.order[i] = p.order[j];
-        p.order[j] = tmp;
-    }
+    std::stable_sort(p.order.begin(), p.order.end(), [](int a, int b) {
+        return SUPPORTERS[a].amount > SUPPORTERS[b].amount;
+    });
     p.pos = 0;
 }
 
@@ -2679,7 +2682,7 @@ static void compact_render_promo_line(Overlay *o, const Tracker *t, const AppSet
         if (run_complete) {
             for (int i = 0; i < NUM_SUPPORTERS; i++)
                 p.emotes[i] = NUM_SUPPORTER_ICONS > 0 ? SUPPORTER_ICONS[rand() % NUM_SUPPORTER_ICONS] : "";
-            compact_promo_shuffle_order(p);
+            compact_promo_sort_order(p);
             p.spawn_left = 0.0f;
         }
     }
@@ -2694,8 +2697,8 @@ static void compact_render_promo_line(Overlay *o, const Tracker *t, const AppSet
     int supporter_rows = settings->compact_stack_max_lines - promo_rows; // the promo itself owns the first row
 
     if (run_complete && NUM_SUPPORTERS > 0 && supporter_rows > 0) {
-        // Pop the next supporter in above the others once its wait runs out, walking the shuffled
-        // order and reshuffling for the next pass once every supporter has had a turn.
+        // Pop the next supporter in above the others once its wait runs out, from the highest to
+        // the lowest donation, starting over once every supporter has had a turn.
         // Post-run statistics take every other slot, so a supporter's turn simply moves one slot on and
         // the timing stays exactly what it is with supporters alone.
         std::vector<int> post_run = overlay_post_run_stat_indices(td, settings, false);
@@ -2708,7 +2711,7 @@ static void compact_render_promo_line(Overlay *o, const Tracker *t, const AppSet
                 if (p.stat_pos >= (int) post_run.size()) p.stat_pos = 0;
                 pop.stat_index = post_run[p.stat_pos++];
             } else {
-                if (p.pos >= (int) p.order.size()) compact_promo_shuffle_order(p);
+                if (p.pos >= (int) p.order.size()) p.pos = 0;
                 if (!p.order.empty()) pop.index = p.order[p.pos++];
             }
             p.next_is_stat = !post_run.empty() && !p.next_is_stat;
@@ -3900,6 +3903,11 @@ void overlay_update(Overlay *o, float *deltaTime, const Tracker *t, const AppSet
     // Row 3 doesn't disappear by default (only with setting)
     o->scroll_offset_row3 -= row3_scroll_delta;
 
+    // Rows with the same speed have to move to the next pixel together, or they jitter against each other
+    if (row2_speed == row3_speed) sync_scroll_phase(o->scroll_offset_row2, o->scroll_offset_row3);
+    if (row1_speed == row3_speed) sync_scroll_phase(o->scroll_offset_row1, o->scroll_offset_row3);
+    else if (row1_speed == row2_speed) sync_scroll_phase(o->scroll_offset_row1, o->scroll_offset_row2);
+
     // The timing logic for complex stat categories lives in overlay_render().
 
 
@@ -4266,6 +4274,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
         // Static variables to store the randomized supporter list and track completion state
         static std::vector<SupporterRenderInfo> static_supporter_render_list;
         static bool run_was_complete_last_frame = false;
+        static double showcase_scroll_start = 0.0; // row 2's scroll offset when the showcase started
 
         // Latched completion flag synced from the tracker (honors the optional
         // per-template completion thresholds).
@@ -4274,6 +4283,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
         // If the run has just been completed, generate the randomized list ONCE.
         if (is_run_complete && !run_was_complete_last_frame) {
             static_supporter_render_list.clear(); // Clear any previous run's data
+            showcase_scroll_start = floor(o->scroll_offset_row2);
 
             // 1. Create a sortable list of pointers to the original supporters.
             std::vector<const Supporter *> sorted_supporters;
@@ -4516,7 +4526,16 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 }
             } else {
                 float total_row_width = (float) showcase.size() * item_full_width;
-                float start_pos = snap_px((float) fmod(o->scroll_offset_row2, (double) total_row_width)); // Sync with row 2's speed
+                // Scrolling left to right brings the cells in from the left, last one first, so the list is
+                // laid out backwards there: the highest donation always leads, whichever way the row moves.
+                const float row2_speed = settings->overlay_row2_custom_scroll_speed_enabled
+                                             ? settings->overlay_row2_scroll_speed
+                                             : settings->overlay_scroll_speed;
+                const bool left_to_right = row2_speed > 0.0f;
+                // Sync with row 2's speed, starting with the highest donation at the leading edge
+                const double showcase_offset = floor(o->scroll_offset_row2) - showcase_scroll_start +
+                                               (left_to_right ? (double) window_w : 0.0);
+                float start_pos = snap_px((float) fmod(showcase_offset, (double) total_row_width));
                 int blocks_to_draw = (total_row_width > 0) ? (int) ceil((float) window_w / total_row_width) + 2 : 0;
 
                 for (int block = -blocks_to_draw; block <= blocks_to_draw; ++block) {
@@ -4524,8 +4543,9 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     for (size_t i = 0; i < showcase.size(); ++i) {
                         float current_x = snap_px(block_offset + (i * item_full_width));
                         if (current_x + item_full_width < 0 || current_x > window_w) continue;
-                        if (showcase[i].stat) draw_post_run_stat(showcase[i].stat, current_x);
-                        else draw_supporter((size_t) showcase[i].supporter, current_x);
+                        const ShowcaseCell &cell = showcase[left_to_right ? showcase.size() - 1 - i : i];
+                        if (cell.stat) draw_post_run_stat(cell.stat, current_x);
+                        else draw_supporter((size_t) cell.supporter, current_x);
                     }
                 }
             }
