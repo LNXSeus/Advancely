@@ -1411,84 +1411,6 @@
 			"y":	55
 		}
 	},
-	"stat.stat:barters":	{
-		"icon_pos":	{
-			"x":	1420,
-			"y":	305
-		}
-	},
-	"stat.stat:barters.criteria.minecraft:picked_up/minecraft:glowstone_dust":	{
-		"icon_pos":	{
-			"x":	0,
-			"y":	-1375,
-			"hidden":	true
-		},
-		"text_pos":	{
-			"x":	0,
-			"y":	-1375,
-			"hidden":	true
-		}
-	},
-	"stat.stat:barters.criteria.minecraft:picked_up/minecraft:fire_charge":	{
-		"icon_pos":	{
-			"x":	0,
-			"y":	-1350,
-			"hidden":	true
-		},
-		"text_pos":	{
-			"x":	0,
-			"y":	-1350,
-			"hidden":	true
-		}
-	},
-	"stat.stat:barters.criteria.minecraft:picked_up/minecraft:ender_pearl":	{
-		"icon_pos":	{
-			"x":	0,
-			"y":	-1325,
-			"hidden":	true
-		},
-		"text_pos":	{
-			"x":	0,
-			"y":	-1325,
-			"hidden":	true
-		}
-	},
-	"stat.stat:barters.criteria.minecraft:picked_up/minecraft:string":	{
-		"icon_pos":	{
-			"x":	0,
-			"y":	-1300,
-			"hidden":	true
-		},
-		"text_pos":	{
-			"x":	0,
-			"y":	-1300,
-			"hidden":	true
-		}
-	},
-	"stat.stat:barters.criteria.minecraft:picked_up/minecraft:potion":	{
-		"icon_pos":	{
-			"x":	0,
-			"y":	-1275,
-			"hidden":	true
-		},
-		"text_pos":	{
-			"x":	0,
-			"y":	-1275,
-			"hidden":	true
-		}
-	},
-	"stat.stat:barters.criteria.minecraft:picked_up/minecraft:splash_potion":	{
-		"icon_pos":	{
-			"x":	0,
-			"y":	-1250,
-			"hidden":	true
-		},
-		"text_pos":	{
-			"x":	0,
-			"y":	-1250,
-			"hidden":	true
-		}
-	},
 	"stat.stat:nt_shell_count":	{
 		"icon_pos":	{
 			"x":	630,
@@ -1509,7 +1431,7 @@
 	},
 	"stat.stat:drowned_killed":	{
 		"icon_pos":	{
-			"x":	1540,
+			"x":	1460,
 			"y":	305
 		}
 	},
@@ -1528,7 +1450,7 @@
 	},
 	"stat.stat:wither_skeletons_killed":	{
 		"icon_pos":	{
-			"x":	1660,
+			"x":	1630,
 			"y":	305
 		}
 	},
@@ -1599,26 +1521,6 @@
 					"parent_root":	"minecraft:nether/explore_nether"
 				}, {
 					"root_name":	"minecraft:husbandry/root"
-				}, {
-					"root_name":	"stat:barters"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:glowstone_dust",
-					"parent_root":	"stat:barters"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:fire_charge",
-					"parent_root":	"stat:barters"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:ender_pearl",
-					"parent_root":	"stat:barters"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:string",
-					"parent_root":	"stat:barters"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:potion",
-					"parent_root":	"stat:barters"
-				}, {
-					"root_name":	"minecraft:picked_up/minecraft:splash_potion",
-					"parent_root":	"stat:barters"
 				}],
 			"pos":	{
 				"x":	540,

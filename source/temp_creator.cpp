@@ -6722,6 +6722,14 @@ static void tc_render_run_completion_tab(EditorTemplate &data, MC_Version versio
 
 static const char *const SELECTED_ONLY_LABEL = "Selected";
 
+static void tc_append_stat_rule_note(char *buffer, size_t buffer_size) {
+    size_t used = strlen(buffer);
+    snprintf(buffer + used, buffer_size - used,
+             "\n\nSpeedrunning rule A.11.1.a: Statistics must not be used to track items\n"
+             "relevant to the any%% part of a run (e.g., ender pearls or blaze rods),\n"
+             "no matter the category.");
+}
+
 static float selected_only_checkbox_width() {
     return ImGui::CalcTextSize(SELECTED_ONLY_LABEL).x + ImGui::GetFrameHeightWithSpacing();
 }
@@ -7012,12 +7020,13 @@ static bool tc_render_calc_stat_section(EditorTrackableItem &crit, const char *c
     }
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        char tooltip_buffer[256];
+        char tooltip_buffer[512];
         if (free_letter < 0) {
             snprintf(tooltip_buffer, sizeof(tooltip_buffer), "Every letter from A to Z is already used.");
         } else {
             snprintf(tooltip_buffer, sizeof(tooltip_buffer), "Adds an empty ingredient as %c.", 'A' + free_letter);
         }
+        if (free_letter >= 0) tc_append_stat_rule_note(tooltip_buffer, sizeof(tooltip_buffer));
         ImGui::SetTooltip("%s", tooltip_buffer);
     }
     ImGui::SameLine();
@@ -14217,6 +14226,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                      "Click the 'Help' button for more info.");
                         }
 
+                        tc_append_stat_rule_note(add_stat_tooltip_buffer, sizeof(add_stat_tooltip_buffer));
                         ImGui::SetTooltip("%s", add_stat_tooltip_buffer);
                     }
                     ImGui::SameLine();
@@ -15546,7 +15556,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                                           &current_template_data.multi_stage_goals);
                                 }
                                 if (ImGui::IsItemHovered()) {
-                                    char stat_root_name_tooltip_buffer[256];
+                                    char stat_root_name_tooltip_buffer[512];
                                     if (creator_selected_version <= MC_VERSION_1_6_4) {
                                         // Legacy
                                         snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
@@ -15560,6 +15570,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
                                                  "The unique in-game ID for the stat to track, e.g., 'minecraft:mined/minecraft:diamond_ore'.");
                                     }
+                                    tc_append_stat_rule_note(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer));
                                     ImGui::SetTooltip("%s", stat_root_name_tooltip_buffer);
                                 }
                             }
@@ -15794,6 +15805,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                          "but have their own icons that then displays in\n"
                                          "the topmost row of the overlay.\n\n"
                                          "Click the 'Help' button for more info.");
+                                tc_append_stat_rule_note(add_stat_tooltip_buffer, sizeof(add_stat_tooltip_buffer));
                                 ImGui::SetTooltip("%s", add_stat_tooltip_buffer);
                             }
 
@@ -16266,7 +16278,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                                           &current_template_data.multi_stage_goals);
                                 }
                                 if (ImGui::IsItemHovered()) {
-                                    char stat_root_name_tooltip_buffer[256];
+                                    char stat_root_name_tooltip_buffer[512];
                                     if (crit.calculated) {
                                         snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
                                                  "Only an ID for this calculated sub-stat (links, layout, lang),\n"
@@ -16285,6 +16297,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         snprintf(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer),
                                                  "The unique in-game ID for the stat to track, e.g., 'minecraft:picked_up/minecraft:deepslate_emerald_ore'.");
                                     }
+                                    if (!crit.calculated) tc_append_stat_rule_note(stat_root_name_tooltip_buffer, sizeof(stat_root_name_tooltip_buffer));
                                     ImGui::SetTooltip("%s", stat_root_name_tooltip_buffer);
                                 }
                                 if (tc_display_text_input("Display Name", crit.display_name, sizeof(crit.display_name))) {
@@ -20860,7 +20873,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                     save_message_type = MSG_NONE;
                                 }
                                 if (ImGui::IsItemHovered()) {
-                                    char tooltip_buffer[512];
+                                    char tooltip_buffer[768];
                                     if (creator_selected_version <= MC_VERSION_1_6_4) {
                                         // Legacy stage types
                                         snprintf(tooltip_buffer, sizeof(tooltip_buffer),
@@ -20892,6 +20905,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                                  "advancement (e.g., 'minecraft:adventure/trim_with_all_exclusive_armor_patterns')\n"
                                                  "or criterion (e.g., 'minecraft:lush_caves') that triggers this stage's completion.");
                                     }
+                                    if (stage.type == SUBGOAL_STAT) tc_append_stat_rule_note(tooltip_buffer, sizeof(tooltip_buffer));
                                     ImGui::SetTooltip("%s", tooltip_buffer);
                                 }
 

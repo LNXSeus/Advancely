@@ -934,55 +934,6 @@
 		}
 	},
 	"stats":	{
-		"stat:barters":	{
-			"icon":	"items/ender_pearl_1.20.2.png",
-			"hidden":	true,
-			"criteria":	{
-				"minecraft:picked_up/minecraft:glowstone_dust":	{
-					"icon":	"items/glowstone_dust_1.20.2.png",
-					"hidden":	true,
-					"target":	28
-				},
-				"minecraft:picked_up/minecraft:fire_charge":	{
-					"icon":	"items/fire_charge_1.20.2.png",
-					"hidden":	true,
-					"target":	6
-				},
-				"minecraft:picked_up/minecraft:ender_pearl":	{
-					"icon":	"items/ender_pearl_1.20.2.png",
-					"hidden":	true,
-					"target":	18
-				},
-				"minecraft:picked_up/minecraft:string":	{
-					"icon":	"items/string_1.20.2.png",
-					"hidden":	true,
-					"target":	29
-				},
-				"minecraft:picked_up/minecraft:potion":	{
-					"icon":	"items/Potion_of_Fire_Resistance_JE2_BE2.png",
-					"hidden":	true,
-					"target":	1,
-					"hide_progress":	true,
-					"linked_goals":	[{
-							"root_name":	"minecraft:picked_up/minecraft:splash_potion",
-							"parent_root":	"stat:barters"
-						}]
-				},
-				"minecraft:picked_up/minecraft:splash_potion":	{
-					"icon":	"items/Splash_Potion_of_Fire_Resistance_JE2_BE2.png",
-					"hidden":	true,
-					"target":	1,
-					"hide_progress":	true,
-					"linked_goals":	[{
-							"root_name":	"minecraft:picked_up/minecraft:potion",
-							"parent_root":	"stat:barters"
-						}]
-				}
-			},
-			"linked_goals":	[{
-					"root_name":	"minecraft:nether/obtain_blaze_rod"
-				}]
-		},
 		"stat:nt_shell_count":	{
 			"icon":	"items/nautilus_shell_1.20.2.png",
 			"root_name":	"minecraft:picked_up/minecraft:nautilus_shell",

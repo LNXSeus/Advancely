@@ -19,6 +19,8 @@
 ## This tracker supports an arbitrary number of advancements, recipes, custom statistics, unlocks, multi-stage goals, manual goals, and custom counters for over 100 Minecraft versions.
 
 > Advancely is fully speedrun legal based on the [Minecraft Speedrunning rules (A.3.10.a, A.11.1)](https://www.minecraftspeedrunning.com/public-resources/rules) by only reading from within the 'advancements', 'stats' and 'unlocks' (25w14craftmine) folders of a world that update when the game saves. With the **[Hermes Mod](https://github.com/DuncanRuns/Hermes)** tracker updates are instant and don't require pausing ([Minecraft Speedrunning rules (A.8.15)](https://www.minecraftspeedrunning.com/public-resources/rules)). Reading the **[SpeedrunIGT Mod](https://github.com/RedLime/SpeedRunIGT)**'s `speedrunigt/record.json` is also explicitly allowed ([Minecraft Speedrunning rules (A.8.14.a)](https://www.minecraftspeedrunning.com/public-resources/rules)), which Advancely uses to display a millisecond-exact final time.
+>
+> **Important**: Templates must not use statistics to track items relevant to the any% part of a run (e.g., ender pearls or blaze rods), no matter the category ([Minecraft Speedrunning rules (A.11.1.a)](https://www.minecraftspeedrunning.com/public-resources/rules)). Advancely doesn't block such templates, so following this rule is up to you.
 
 ### Built for flexibility, Advancely supports everything from vanilla speedruns to modded adventures and datapacks through the creation of custom templates with a built-in Template Editor. It automatically detects changes in your latest singleplayer world, providing real-time progress updates.
 
@@ -753,6 +755,9 @@ explained in its tooltip, so this only covers what isn't obvious at first glance
 > GIF by uploading it to [**ezgif.com/maker**](https://ezgif.com/maker), selecting the **"Don't Stack Frames"** option,
 > and exporting the result.
 
+* **Statistics and the Speedrunning Rules**: Don't track items relevant to the any% part of a run (e.g., ender pearls or
+  blaze rods) with stats, calculated stats or stat stages. It's against [rule A.11.1.a](https://www.minecraftspeedrunning.com/public-resources/rules)
+  in every category.
 * **Custom Goal Targets**: `0` is a simple checkbox, `>0` a counter that completes at the target, and `-1` an infinite
   counter.
 * **Multi-Stage Goals**: Each stage triggers on a stat, advancement, criterion, or unlock, or **mirrors** any other goal
