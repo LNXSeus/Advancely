@@ -300,7 +300,7 @@ _Massive thanks to [R0dn3yS](https://github.com/R0dn3yS) for the AUR packages!_
 
 * **NixOS:**
 
-Advancely is available via [mcsr-nixos](https://git.uku3lig.net/uku/mcsr-nixos), a collection of NixOS packages for Minecraft speedrunning.
+Advancely is available via [mcsr-nixos](https://github.com/uku3lig/mcsr-nixos), a collection of NixOS packages for Minecraft speedrunning.
 
 Add the following to your `flake.nix` inputs:
 ```nix
@@ -323,7 +323,7 @@ Then add it to your system configuration:
   }
 ```
 
-_Massive thanks to [uku3lig](https://git.uku3lig.net/uku) for the NixOS package!_
+_Massive thanks to [uku3lig](https://github.com/uku3lig) for the NixOS package!_
 
 > **ℹ️ Where your data is stored (Linux packages)**
 >
