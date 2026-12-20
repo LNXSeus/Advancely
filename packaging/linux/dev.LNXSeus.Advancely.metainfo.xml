@@ -15,6 +15,14 @@
   </screenshots>
   <url type="homepage">https://github.com/LNXSeus/Advancely</url>
   <releases>
+    <release version="1.9.1" date="2026-12-20">
+      <description>
+        <p>Hotfix: calculated stats now reset when switching to a new world.</p>
+        <ul>
+          <li>Fixed calculated stats (like the gold block and TNT counts in the AATool templates) keeping the values of the previously played world after creating a new one. Stats are now cleared on every world change.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.9.0" date="2026-12-18">
       <description>
         <p>The Anniversary Update, one year after the full release: reworked official templates, calculated stats, post-run stats and stages that can be completed in any order.</p>

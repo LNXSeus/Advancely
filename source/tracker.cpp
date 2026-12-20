@@ -1654,7 +1654,7 @@ static void tracker_reset_progress_on_world_change(Tracker *t, const AppSettings
         }
     }
 
-    // Reset stat overrides
+    // Reset stat overrides and stat values
     for (int i = 0; i < t->template_data->stat_count; i++) {
         TrackableCategory *stat_cat = t->template_data->stats[i];
         if (stat_cat) {
@@ -1663,6 +1663,10 @@ static void tracker_reset_progress_on_world_change(Tracker *t, const AppSettings
                 TrackableItem *sub_stat = stat_cat->criteria[j];
                 if (sub_stat) {
                     sub_stat->is_manually_completed = false;
+                    sub_stat->progress = 0;
+                    if (CalcStat *calc = sub_stat->calc) {
+                        for (int k = 0; k < calc->ingredient_count; k++) calc->ingredients[k].value = 0.0;
+                    }
                 }
             }
         }
