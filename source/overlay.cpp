@@ -916,7 +916,8 @@ static bool page_update(PageView &p, int page_index, OverlayProgressTextAlignmen
                         int window_w, float iw, float cell,
                         int F, const std::vector<char> &removed,
                         float crop_duration, float fade_duration,
-                        unsigned long long signature, std::vector<BeltTile> &out) {
+                        unsigned long long signature, std::vector<BeltTile> &out,
+                        float partial_edge_padding = -1.0f) {
     float duration = fmaxf(crop_duration, fade_duration); // how long a cleared slot lives
     out.clear();
     if (F <= 0 || iw <= 0.0f) {
@@ -991,7 +992,14 @@ static bool page_update(PageView &p, int page_index, OverlayProgressTextAlignmen
     float start_x;
     if (align == OVERLAY_PROGRESS_TEXT_ALIGN_CENTER)
         start_x = ((float) window_w - content_width) / 2.0f;
-    else if (align == OVERLAY_PROGRESS_TEXT_ALIGN_RIGHT)
+    else if (partial_edge_padding >= 0.0f && slots < per_page) {
+        // A partial page sits against the window edge like a frozen belt row, since the full-page
+        // margin can be thinner than the text that overhangs its cell.
+        if (align == OVERLAY_PROGRESS_TEXT_ALIGN_RIGHT)
+            start_x = (float) window_w - content_width - partial_edge_padding;
+        else
+            start_x = partial_edge_padding;
+    } else if (align == OVERLAY_PROGRESS_TEXT_ALIGN_RIGHT)
         start_x = left_margin + (full_width - content_width);
     else
         start_x = left_margin;
@@ -4787,7 +4795,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     settle_on = page_update(page_row2, o->page_index, settings->overlay_page_align,
                                             window_w, item_full_width_row2, cell_width_row2,
                                             F, removed, clear_crop_duration, clear_fade_duration,
-                                            signature, tiles);
+                                            signature, tiles, 10.0f);
                     belt_row2.init = false; // reset so the belt re-initialises cleanly if the mode switches back
                     freeze_row2.init = false;
                 } else if (freeze_layout(freeze_row2, settings->overlay_row2_freeze_enabled,
@@ -5326,7 +5334,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 settle_on = page_update(page_row3, o->page_index, settings->overlay_page_align,
                                         window_w, item_full_width_row3, cell_width_row3,
                                         F, removed, clear_crop_duration, clear_fade_duration,
-                                        signature, tiles);
+                                        signature, tiles, 10.0f);
                 belt_row3.init = false; // reset so the belt re-initialises cleanly if the mode switches back
                 freeze_row3.init = false;
             } else if (freeze_layout(freeze_row3, settings->overlay_row3_freeze_enabled,
