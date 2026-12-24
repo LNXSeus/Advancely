@@ -15461,7 +15461,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                 ImGui::SetNextItemWidth(60);
                                 char combo_id[64];
                                 snprintf(combo_id, sizeof(combo_id), "##stat_cat_mode_%s", stat_cat.root_name);
-                                if (combo_wheel(combo_id, &mode_int, "AND\0OR\0")) {
+                                if (ImGui::Combo(combo_id, &mode_int, "AND\0OR\0")) {
                                     stat_cat.linked_goal_mode = (LinkedGoalMode) mode_int;
                                     save_message_type = MSG_NONE;
                                 }
@@ -16546,7 +16546,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         char crit_combo_id[128];
                                         snprintf(crit_combo_id, sizeof(crit_combo_id),
                                                  "##sub_stat_mode_%s_%zu", stat_cat.root_name, j);
-                                        if (combo_wheel(crit_combo_id, &crit_mode_int, "AND\0OR\0")) {
+                                        if (ImGui::Combo(crit_combo_id, &crit_mode_int, "AND\0OR\0")) {
                                             crit.linked_goal_mode = (LinkedGoalMode) crit_mode_int;
                                             save_message_type = MSG_NONE;
                                         }
@@ -18751,7 +18751,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                 char mode_id[128];
                                 snprintf(mode_id, sizeof(mode_id), "##custom_goal_mode_%s", goal.root_name);
                                 ImGui::SetNextItemWidth(60);
-                                if (combo_wheel(mode_id, &mode_int, "AND\0OR\0")) {
+                                if (ImGui::Combo(mode_id, &mode_int, "AND\0OR\0")) {
                                     goal.linked_goal_mode = (LinkedGoalMode) mode_int;
                                     save_message_type = MSG_NONE;
                                 }
@@ -20736,29 +20736,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         break;
                                 }
 
-                                const bool type_combo_open = ImGui::BeginCombo("Type", current_type_name);
-                                if (!type_combo_open) {
-                                    // Same options and order as the dropdown below.
-                                    SubGoalType type_options[5];
-                                    int type_option_count = 0;
-                                    type_options[type_option_count++] = SUBGOAL_STAT;
-                                    if (creator_selected_version >= MC_VERSION_1_12)
-                                        type_options[type_option_count++] = SUBGOAL_ADVANCEMENT;
-                                    if (creator_selected_version >= MC_VERSION_1_7_2)
-                                        type_options[type_option_count++] = SUBGOAL_CRITERION;
-                                    if (creator_selected_version == MC_VERSION_25W14CRAFTMINE)
-                                        type_options[type_option_count++] = SUBGOAL_UNLOCK;
-                                    type_options[type_option_count++] = SUBGOAL_MANUAL;
-                                    int type_idx = -1;
-                                    for (int i = 0; i < type_option_count; i++)
-                                        if (type_options[i] == stage.type) type_idx = i;
-                                    if (combo_wheel_step(&type_idx, type_option_count)) {
-                                        stage.type = type_options[type_idx];
-                                        ms_goal_data_changed = true;
-                                        save_message_type = MSG_NONE;
-                                    }
-                                }
-                                if (type_combo_open) {
+                                if (ImGui::BeginCombo("Type", current_type_name)) {
                                     // Show "Stat / Achievement" for legacy and mid-era versions
                                     if (creator_selected_version <= MC_VERSION_1_11_2) {
                                         if (ImGui::Selectable("Stat / Achievement", stage.type == SUBGOAL_STAT)) {
@@ -21300,7 +21278,7 @@ void temp_creator_render_gui(bool *p_open, AppSettings *app_settings, ImFont *ro
                                         char stage_combo_id[128];
                                         snprintf(stage_combo_id, sizeof(stage_combo_id),
                                                  "##stage_mode_%s_%zu", goal.root_name, j);
-                                        if (combo_wheel(stage_combo_id, &stage_mode_int, "AND\0OR\0")) {
+                                        if (ImGui::Combo(stage_combo_id, &stage_mode_int, "AND\0OR\0")) {
                                             stage.linked_goal_mode = (LinkedGoalMode) stage_mode_int;
                                             ms_goal_data_changed = true;
                                             save_message_type = MSG_NONE;
