@@ -9448,6 +9448,8 @@ settings_tooltip(tooltip_buffer); \
         temp_settings.goal_hiding_mode = current_hiding_mode;
         temp_settings.invert_hiding_mode = current_invert_hiding;
         temp_settings.template_editor_show_all_versions = app_settings->template_editor_show_all_versions;
+
+        update_temp_display_category();
     }
     if (settings_tooltip_wanted()) {
         char tooltip_buffer[512];

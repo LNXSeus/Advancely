@@ -322,7 +322,7 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 // Compact mode fonts: the goal-type label, the big count, and the pop-out stack are each configurable.
 #define DEFAULT_COMPACT_LABEL_FONT "Minecraft.ttf" // Goal-type label (regular Minecraft font)
 #define DEFAULT_COMPACT_COUNT_FONT "MinecraftBold.otf" // Big progress count (bold Minecraft font)
-#define DEFAULT_COMPACT_STACK_FONT "Minecraft.ttf" // Pop-out stack below the panel (regular Minecraft font)
+#define DEFAULT_COMPACT_STACK_FONT "MinecraftRegular.otf" // Pop-out stack below the panel (regular Minecraft font)
 #define DEFAULT_COMPACT_LABEL_FONT_SIZE 24.0f
 #define DEFAULT_COMPACT_COUNT_FONT_SIZE 48.0f
 #define DEFAULT_COMPACT_STACK_FONT_SIZE 20.0f

@@ -201,7 +201,7 @@
 		"compact_panel_goal_icon":	false,
 		"compact_label_font_name":	"Minecraft.ttf",
 		"compact_count_font_name":	"MinecraftBold.otf",
-		"compact_stack_font_name":	"Minecraft.ttf",
+		"compact_stack_font_name":	"MinecraftRegular.otf",
 		"compact_label_font_size":	24,
 		"compact_count_font_size":	48,
 		"compact_stack_font_size":	20,
