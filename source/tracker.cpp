@@ -9683,7 +9683,9 @@ static void render_trackable_category_section(Tracker *t, const AppSettings *app
                                                                               crit->cached_prog_w,
                                                                               crit->cached_prog_font, sub_font_size,
                                                                               t->tracker_font->LegacySize);
-                        float checkbox_width = (is_stat_section && cat->criteria_count > 1) ? (20 + 4) : 0;
+                        float checkbox_width = (is_stat_section && !cat->is_post_run && cat->criteria_count > 1)
+                                                   ? (20 + 4)
+                                                   : 0;
                         // Checkbox + padding
                         float total_crit_width = 32 + 4 + checkbox_width + crit_text_width + (
                                                      crit_progress_width > 0 ? 4 + crit_progress_width : 0);
@@ -10829,8 +10831,9 @@ static void render_trackable_category_section(Tracker *t, const AppSettings *app
                             }
                         }
 
-                        // ADVANCE LAYOUT EVEN IF CHECKBOX NOT RENDERED
-                        if (is_stat_section && cat->criteria_count > 1 && !hide_crit_icon_in_layout) {
+                        // ADVANCE LAYOUT EVEN IF THE LOD HIDES THE CHECKBOX (post-run stats never have one)
+                        if (is_stat_section && !cat->is_post_run && cat->criteria_count > 1 &&
+                            !hide_crit_icon_in_layout) {
                             current_element_x_screen += 20.0f * t->zoom_level + 4.0f * t->zoom_level;
                             // Checkbox width + padding
                         }
