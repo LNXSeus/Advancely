@@ -225,6 +225,12 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 #define DEFAULT_COMPACT_STACK_HOLD_TIME 60.0f // Seconds a pop-out holds before it leaves the stack
 #define COMPACT_STACK_HOLD_TIME_MIN 0.5f
 #define COMPACT_STACK_HOLD_TIME_MAX 900.0f
+#define DEFAULT_COMPACT_STACK_REPLACE_ENABLED false // Criterion and parent share one line, shown one after the other
+#define DEFAULT_COMPACT_STACK_REPLACE_FIRST_TIME 10.0f // Seconds of the hold time the criterion shows before its parent
+#define COMPACT_STACK_REPLACE_PART_MIN 0.1f // Shortest time either part can get
+#define DEFAULT_COMPACT_STACK_SWAP_FADE_TIME DEFAULT_COMPACT_STACK_FADE_TIME // Seconds the criterion takes to fade into its parent
+#define COMPACT_STACK_SWAP_FADE_TIME_MIN 0.0f
+#define COMPACT_STACK_SWAP_FADE_TIME_MAX 15.0f
 #define DEFAULT_COMPACT_STACK_RISE_TIME 0.25f // Seconds a pop-out takes to slide into place
 #define COMPACT_STACK_RISE_TIME_MIN 0.0f
 #define COMPACT_STACK_RISE_TIME_MAX 5.0f
@@ -925,6 +931,9 @@ struct AppSettings {
     float compact_stack_row_gap; // On-screen px between the panel and the pop-out stack below it.
     int compact_stack_max_lines; // Line budget for the stack below the panel (a 2-line group uses 2).
     float compact_stack_hold_time; // Seconds a pop-out holds before it leaves the stack.
+    bool compact_stack_replace_enabled; // Show a criterion and its parent one after the other on one line.
+    float compact_stack_replace_first_time; // Seconds of the hold time the criterion shows; the parent gets the rest.
+    float compact_stack_swap_fade_time; // Seconds of the criterion-to-parent fade. Only used on a transparent overlay.
     float compact_stack_rise_time; // Seconds a pop-out takes to slide into place.
     bool compact_stack_fade_enabled; // Fade leaving pop-outs out instead of removing them instantly.
     float compact_stack_fade_time; // Seconds the fade-out takes. Only used when the fade is enabled.

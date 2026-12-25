@@ -1685,10 +1685,12 @@ static void compact_draw_face(Overlay *o, const char *uuid, AccountType acc, flo
 }
 
 // One active on-screen pop-out group. Criterion / sub-stat completions are 2-line groups (the parent
-// advancement/category on top, the criterion below); everything else is a single line.
+// advancement/category on top, the criterion below), or with Replace In Place one line that shows the
+// criterion first and then its parent; everything else is a single line.
 struct CompactPopGroup {
     std::string key; // stable identity, used to coalesce repeat increments in place
     bool two_line;
+    std::string parent_key; // identity of a two-line group's parent, shared by all of its siblings
     std::string parent_icon; // resolved icon path (used directly, like the item rows)
     std::string parent_text;
     std::string item_icon;
@@ -1950,17 +1952,16 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
             CompactPopGroup &g = eng.groups[gi];
             g.two_line = two_line;
             g.parent_icon = parent_icon ? parent_icon : "";
-            // parent_text is the parent's aggregate count ("(2/39)") on a two-line group, which counts
-            // OTHER goals (sibling criteria / sub-stats), not this line. It is frozen at pop time so an
-            // already-shown group keeps the count it popped with: two criteria of the same advancement
-            // pop as separate groups reading (1/39) then (2/39), and the earlier one is not bumped to
-            // the newer total when a sibling completes. The item line below still refreshes, so a goal
-            // that updates in place (a stat counting up without a fresh pop) keeps rising live.
+            // parent_text is the parent's aggregate count ("(2/39)") on a two-line group. It only moves
+            // with this line's own increments (below), never with a sibling's: two criteria of the same
+            // advancement pop as separate groups reading (1/39) then (2/39), and the earlier one is not
+            // bumped to the newer total when a sibling completes.
             g.item_icon = item_icon ? item_icon : "";
             g.item_text = item_text ? item_text : "";
             g.item_shared = item_shared;
             g.face_uuid = face_uuid ? face_uuid : "";
             if (enc > old) {
+                g.parent_text = parent_text ? parent_text : "";
                 g.hold_left = settings->compact_stack_hold_time; // only a real increment refreshes the hold
                 g.fading = false; // a fresh increment pulls a fading line back into the stack
                 g.fade_left = 0.0f;
@@ -1972,6 +1973,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
         CompactPopGroup g;
         g.key = k;
         g.two_line = two_line;
+        if (two_line && indiv_root) g.parent_key = std::to_string((int) indiv_kind) + "|" + indiv_root;
         g.parent_icon = parent_icon ? parent_icon : "";
         g.parent_text = parent_text ? parent_text : "";
         g.item_icon = item_icon ? item_icon : "";
@@ -2083,16 +2085,16 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
                 char pbody[240];
                 // Freeze each sub-stat's parent count at the moment it completes (like the advancement
                 // criteria above): sub-stats finishing together in one frame read (1/N), (2/N), ... in
-                // pop order instead of all jumping to the final total. A sub-stat's encoded value also
-                // carries its progress, so "newly done" is the done bit (>= 1<<40) not yet recorded.
+                // pop order instead of all jumping to the final total. The done state is recorded under
+                // its own key: the pop value drops the done bit while the completion markers are hidden,
+                // which would make every finished sub-stat look newly done on every frame.
                 int sub_newly_done = 0;
                 for (int j = 0; j < s->criteria_count; j++) {
                     TrackableItem *sub = s->criteria[j];
                     if (!sub || sub_stat_is_hidden(s, sub, settings) || !sub->done) continue;
-                    snprintf(key, sizeof(key), "sub|%s|%s", s->root_name, sub->root_name);
+                    snprintf(key, sizeof(key), "subdone|%s|%s", s->root_name, sub->root_name);
                     auto it = eng.prev.find(key);
-                    unsigned long long penc = (it == eng.prev.end()) ? 0ULL : it->second;
-                    if (penc < (1ULL << 40)) sub_newly_done++;
+                    if (it == eng.prev.end() || it->second == 0ULL) sub_newly_done++;
                 }
                 int sub_shown = s->completed_criteria_count - sub_newly_done; // done before this batch
                 for (int j = 0; j < s->criteria_count; j++) {
@@ -2113,18 +2115,17 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
                     else
                         snprintf(subbody, sizeof(subbody), "%s%s(%d)", subname, subsep, sub->progress);
                     compact_marked_line(itext, sizeof(itext), subbox, right_align, subbody);
-                    snprintf(key, sizeof(key), "sub|%s|%s", s->root_name, sub->root_name);
                     // Parent count frozen at this sub-stat's completion moment (incremental in a batch).
                     int pshown = s->completed_criteria_count;
-                    if (sub->done) {
-                        auto it = eng.prev.find(key);
-                        unsigned long long penc = (it == eng.prev.end()) ? 0ULL : it->second;
-                        if (penc < (1ULL << 40)) {
-                            // newly completing this frame
-                            pshown = ++sub_shown;
-                            if (pshown < 1) pshown = 1; // grouped/edge safety
-                        }
+                    snprintf(key, sizeof(key), "subdone|%s|%s", s->root_name, sub->root_name);
+                    unsigned long long &was_done = eng.prev[key];
+                    if (sub->done && was_done == 0ULL) {
+                        // newly completing this frame
+                        pshown = ++sub_shown;
+                        if (pshown < 1) pshown = 1; // grouped/edge safety
                     }
+                    was_done = sub->done ? 1ULL : 0ULL;
+                    snprintf(key, sizeof(key), "sub|%s|%s", s->root_name, sub->root_name);
                     char slabel[208];
                     compact_ms_label(slabel, sizeof(slabel), sname);
                     snprintf(pbody, sizeof(pbody), "%s (%d/%d)", slabel, pshown, s->criteria_count);
@@ -2266,6 +2267,19 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
     float fade_time = settings->compact_stack_fade_time;
     if (fade_time <= 0.0f) fade_time = COMPACT_STACK_FADE_TIME_MIN;
 
+    // Replace In Place: a two-line group takes one line, showing its criterion for the first part of the
+    // hold time and its parent for the rest. The swap fade runs at the start of the parent's part, so the
+    // total stays the hold time, and like the fade-out it needs a transparent overlay.
+    bool replace_on = settings->compact_stack_replace_enabled;
+    float hold_time = settings->compact_stack_hold_time;
+    float replace_first = settings->compact_stack_replace_first_time;
+    float swap_fade = settings->overlay_transparent
+                          ? fminf(settings->compact_stack_swap_fade_time, hold_time - replace_first)
+                          : 0.0f;
+    auto group_lines = [&](const CompactPopGroup &g) { return (g.two_line && !replace_on) ? 2 : 1; };
+    // Seconds since the group swapped to its parent, negative while the criterion still shows.
+    auto swapped_for = [&](const CompactPopGroup &g) { return hold_time - g.hold_left - replace_first; };
+
     // A leaving group either disappears at once or, with the fade on, freezes where it is and fades
     // out. Fading groups are out of the layout flow and out of the line budget below, so the stack
     // drains (and the window height stays bounded) exactly as it does without the fade.
@@ -2291,13 +2305,31 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
         if (g.hold_left <= 0.0f) retire(i);
     }
 
+    // Siblings that all swapped to the same parent would only repeat it with older counts, so just the
+    // latest swap stays. Siblings that popped in the same frame swap together, and the top one has the
+    // highest count.
+    if (replace_on) {
+        for (int i = (int) eng.groups.size() - 1; i >= 0; i--) {
+            const CompactPopGroup &g = eng.groups[i];
+            if (!g.two_line || g.fading || swapped_for(g) < 0.0f) continue;
+            bool outdated = false;
+            for (int j = 0; j < (int) eng.groups.size() && !outdated; j++) {
+                const CompactPopGroup &other = eng.groups[j];
+                if (j == i || !other.two_line || other.fading || swapped_for(other) < 0.0f) continue;
+                if (other.parent_key != g.parent_key) continue;
+                outdated = other.hold_left > g.hold_left || (other.hold_left == g.hold_left && j < i);
+            }
+            if (outdated) retire(i);
+        }
+    }
+
     // Overflow: while more than the line budget is on-screen, drop the oldest (bottom) group.
-    // A 2-line group counts as 2 lines.
+    // A 2-line group counts as 2 lines, unless Replace In Place shows it on one.
     for (;;) {
         int lines = 0, oldest = -1;
         for (int i = 0; i < (int) eng.groups.size(); i++) {
             if (eng.groups[i].fading) continue; // already leaving, no longer holds a slot
-            lines += eng.groups[i].two_line ? 2 : 1;
+            lines += group_lines(eng.groups[i]);
             oldest = i;
         }
         if (lines <= max_lines || oldest < 0) break;
@@ -2313,7 +2345,7 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
     float rise = settings->compact_stack_rise_time;
     for (auto &g: eng.groups) {
         if (g.fading) continue; // frozen where it was, the lines below close the gap over it
-        float gh = (g.two_line ? 2.0f : 1.0f) * line_h;
+        float gh = (float) group_lines(g) * line_h;
         float target = y;
         y += gh;
         if (!g.placed) {
@@ -2387,7 +2419,20 @@ static void compact_render_stack(Overlay *o, const Tracker *t, const AppSettings
             else if (f > 1.0f) f = 1.0f;
             alpha = (Uint8) (f * 255.0f);
         }
-        if (g.two_line) {
+        if (g.two_line && replace_on) {
+            // The criterion fades out completely before the parent fades in, so the two texts never overlap.
+            float since = swapped_for(g);
+            bool show_parent = since >= 0.0f;
+            if (show_parent && since < swap_fade) {
+                float p = since / swap_fade;
+                show_parent = p >= 0.5f;
+                alpha = (Uint8) ((float) alpha * fabsf(1.0f - 2.0f * p));
+            }
+            if (show_parent)
+                draw_line(g.parent_icon, g.parent_text, g.anim_y, false, g.parent_icon, g.face_uuid, false, alpha);
+            else
+                draw_line(g.item_icon, g.item_text, g.anim_y, g.item_shared, g.parent_icon, g.face_uuid, true, alpha);
+        } else if (g.two_line) {
             // The face rides the item (completed) line; the parent line reserves the slot but shows none.
             draw_line(g.parent_icon, g.parent_text, g.anim_y, false, g.parent_icon, g.face_uuid, false, alpha);
             draw_line(g.item_icon, g.item_text, g.anim_y + line_h, g.item_shared, g.parent_icon, g.face_uuid, true,

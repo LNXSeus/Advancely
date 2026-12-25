@@ -177,6 +177,9 @@ typedef enum {
     X("visuals.compact_stack_row_gap", PRESET_GROUP_OVERLAY, "Compact Stack: Stack Gap Below", 0, NULL) \
     X("visuals.compact_stack_max_lines", PRESET_GROUP_OVERLAY, "Compact Stack: Max Stack Lines", 0, NULL) \
     X("visuals.compact_stack_hold_time", PRESET_GROUP_OVERLAY, "Compact Stack: Hold Time", 0, NULL) \
+    X("visuals.compact_stack_replace_enabled", PRESET_GROUP_OVERLAY, "Compact Stack: Replace In Place", 0, NULL) \
+    X("visuals.compact_stack_replace_first_time", PRESET_GROUP_OVERLAY, "Compact Stack: Criterion Time", 0, NULL) \
+    X("visuals.compact_stack_swap_fade_time", PRESET_GROUP_OVERLAY, "Compact Stack: Swap Fade", 0, NULL) \
     X("visuals.compact_stack_rise_time", PRESET_GROUP_OVERLAY, "Compact Stack: Animation Time", 0, NULL) \
     X("visuals.compact_stack_fade_enabled", PRESET_GROUP_OVERLAY, "Compact Stack: Fade Out", 0, NULL) \
     X("visuals.compact_stack_fade_time", PRESET_GROUP_OVERLAY, "Compact Stack: Fade Out Time (s)", 0, NULL) \

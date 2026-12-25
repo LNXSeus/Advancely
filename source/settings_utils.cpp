@@ -1207,6 +1207,9 @@ void settings_set_defaults(AppSettings *settings) {
     settings->compact_stack_row_gap = DEFAULT_COMPACT_STACK_ROW_GAP;
     settings->compact_stack_max_lines = DEFAULT_COMPACT_STACK_MAX_LINES;
     settings->compact_stack_hold_time = DEFAULT_COMPACT_STACK_HOLD_TIME;
+    settings->compact_stack_replace_enabled = DEFAULT_COMPACT_STACK_REPLACE_ENABLED;
+    settings->compact_stack_replace_first_time = DEFAULT_COMPACT_STACK_REPLACE_FIRST_TIME;
+    settings->compact_stack_swap_fade_time = DEFAULT_COMPACT_STACK_SWAP_FADE_TIME;
     settings->compact_stack_rise_time = DEFAULT_COMPACT_STACK_RISE_TIME;
     settings->compact_stack_fade_enabled = DEFAULT_COMPACT_STACK_FADE_ENABLED;
     settings->compact_stack_fade_time = DEFAULT_COMPACT_STACK_FADE_TIME;
@@ -2705,6 +2708,46 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
             defaults_were_used = true;
         }
 
+        const cJSON *compact_stack_replace = cJSON_GetObjectItem(visual_settings, "compact_stack_replace_enabled");
+        if (compact_stack_replace && cJSON_IsBool(compact_stack_replace)) {
+            settings->compact_stack_replace_enabled = cJSON_IsTrue(compact_stack_replace);
+        } else {
+            settings->compact_stack_replace_enabled = DEFAULT_COMPACT_STACK_REPLACE_ENABLED;
+            defaults_were_used = true;
+        }
+
+        const cJSON *compact_stack_replace_first = cJSON_GetObjectItem(visual_settings,
+                                                                       "compact_stack_replace_first_time");
+        if (compact_stack_replace_first && cJSON_IsNumber(compact_stack_replace_first)) {
+            settings->compact_stack_replace_first_time = (float) compact_stack_replace_first->valuedouble;
+        } else {
+            // A config from before this setting can have any hold time, so it gets the default's share of
+            // it: the fixed default could leave the parent next to nothing on a short one.
+            settings->compact_stack_replace_first_time =
+                    settings->compact_stack_hold_time *
+                    (DEFAULT_COMPACT_STACK_REPLACE_FIRST_TIME / DEFAULT_COMPACT_STACK_HOLD_TIME);
+            defaults_were_used = true;
+        }
+        // The two parts share the hold time (loaded above), so the first can never use all of it up.
+        if (settings->compact_stack_replace_first_time >
+            settings->compact_stack_hold_time - COMPACT_STACK_REPLACE_PART_MIN)
+            settings->compact_stack_replace_first_time =
+                    settings->compact_stack_hold_time - COMPACT_STACK_REPLACE_PART_MIN;
+        if (settings->compact_stack_replace_first_time < COMPACT_STACK_REPLACE_PART_MIN)
+            settings->compact_stack_replace_first_time = COMPACT_STACK_REPLACE_PART_MIN;
+
+        const cJSON *compact_stack_swap_fade = cJSON_GetObjectItem(visual_settings, "compact_stack_swap_fade_time");
+        if (compact_stack_swap_fade && cJSON_IsNumber(compact_stack_swap_fade)) {
+            settings->compact_stack_swap_fade_time = (float) compact_stack_swap_fade->valuedouble;
+            if (settings->compact_stack_swap_fade_time < COMPACT_STACK_SWAP_FADE_TIME_MIN)
+                settings->compact_stack_swap_fade_time = COMPACT_STACK_SWAP_FADE_TIME_MIN;
+            if (settings->compact_stack_swap_fade_time > COMPACT_STACK_SWAP_FADE_TIME_MAX)
+                settings->compact_stack_swap_fade_time = COMPACT_STACK_SWAP_FADE_TIME_MAX;
+        } else {
+            settings->compact_stack_swap_fade_time = DEFAULT_COMPACT_STACK_SWAP_FADE_TIME;
+            defaults_were_used = true;
+        }
+
         const cJSON *compact_stack_rise = cJSON_GetObjectItem(visual_settings, "compact_stack_rise_time");
         if (compact_stack_rise && cJSON_IsNumber(compact_stack_rise)) {
             settings->compact_stack_rise_time = (float) compact_stack_rise->valuedouble;
@@ -3336,6 +3379,9 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
         settings->compact_stack_row_gap = DEFAULT_COMPACT_STACK_ROW_GAP;
         settings->compact_stack_max_lines = DEFAULT_COMPACT_STACK_MAX_LINES;
         settings->compact_stack_hold_time = DEFAULT_COMPACT_STACK_HOLD_TIME;
+        settings->compact_stack_replace_enabled = DEFAULT_COMPACT_STACK_REPLACE_ENABLED;
+        settings->compact_stack_replace_first_time = DEFAULT_COMPACT_STACK_REPLACE_FIRST_TIME;
+        settings->compact_stack_swap_fade_time = DEFAULT_COMPACT_STACK_SWAP_FADE_TIME;
         settings->compact_stack_rise_time = DEFAULT_COMPACT_STACK_RISE_TIME;
         settings->compact_stack_fade_enabled = DEFAULT_COMPACT_STACK_FADE_ENABLED;
         settings->compact_stack_fade_time = DEFAULT_COMPACT_STACK_FADE_TIME;
@@ -4261,6 +4307,15 @@ static void settings_fill_json(cJSON *root, const AppSettings *settings, const T
         cJSON_DeleteItemFromObject(visuals_obj, "compact_stack_hold_time");
         cJSON_AddItemToObject(visuals_obj, "compact_stack_hold_time",
                               cJSON_CreateNumber(settings->compact_stack_hold_time));
+        cJSON_DeleteItemFromObject(visuals_obj, "compact_stack_replace_enabled");
+        cJSON_AddItemToObject(visuals_obj, "compact_stack_replace_enabled",
+                              cJSON_CreateBool(settings->compact_stack_replace_enabled));
+        cJSON_DeleteItemFromObject(visuals_obj, "compact_stack_replace_first_time");
+        cJSON_AddItemToObject(visuals_obj, "compact_stack_replace_first_time",
+                              cJSON_CreateNumber(settings->compact_stack_replace_first_time));
+        cJSON_DeleteItemFromObject(visuals_obj, "compact_stack_swap_fade_time");
+        cJSON_AddItemToObject(visuals_obj, "compact_stack_swap_fade_time",
+                              cJSON_CreateNumber(settings->compact_stack_swap_fade_time));
         cJSON_DeleteItemFromObject(visuals_obj, "compact_stack_rise_time");
         cJSON_AddItemToObject(visuals_obj, "compact_stack_rise_time",
                               cJSON_CreateNumber(settings->compact_stack_rise_time));

@@ -796,6 +796,9 @@ static bool are_settings_different(const AppSettings *a, const AppSettings *b) {
         a->compact_stack_row_gap != b->compact_stack_row_gap ||
         a->compact_stack_max_lines != b->compact_stack_max_lines ||
         a->compact_stack_hold_time != b->compact_stack_hold_time ||
+        a->compact_stack_replace_enabled != b->compact_stack_replace_enabled ||
+        a->compact_stack_replace_first_time != b->compact_stack_replace_first_time ||
+        a->compact_stack_swap_fade_time != b->compact_stack_swap_fade_time ||
         a->compact_stack_rise_time != b->compact_stack_rise_time ||
         a->compact_stack_fade_enabled != b->compact_stack_fade_enabled ||
         a->compact_stack_fade_time != b->compact_stack_fade_time ||
@@ -1067,6 +1070,9 @@ static bool overlay_settings_different(const AppSettings *a, const AppSettings *
             a->compact_stack_row_gap != b->compact_stack_row_gap ||
             a->compact_stack_max_lines != b->compact_stack_max_lines ||
             a->compact_stack_hold_time != b->compact_stack_hold_time ||
+            a->compact_stack_replace_enabled != b->compact_stack_replace_enabled ||
+            a->compact_stack_replace_first_time != b->compact_stack_replace_first_time ||
+            a->compact_stack_swap_fade_time != b->compact_stack_swap_fade_time ||
             a->compact_stack_rise_time != b->compact_stack_rise_time ||
             a->compact_stack_fade_enabled != b->compact_stack_fade_enabled ||
             a->compact_stack_fade_time != b->compact_stack_fade_time ||
@@ -5696,7 +5702,8 @@ settings_tooltip(tooltip_buffer); \
                         snprintf(compact_stack_lines_tooltip_buffer, sizeof(compact_stack_lines_tooltip_buffer),
                                  "How many pop-out lines can show below the panel at once. A completed\n"
                                  "criterion or sub-stat shows a 2-line group (parent then criterion), so it\n"
-                                 "uses 2 of these lines. The window reserves this much height below the\n"
+                                 "uses 2 of these lines, or just 1 with Replace In Place on.\n"
+                                 "The window reserves this much height below the\n"
                                  "panel; when the stack is full the oldest line leaves at the bottom.\n"
                                  "Default: %d", DEFAULT_COMPACT_STACK_MAX_LINES);
                         settings_tooltip(compact_stack_lines_tooltip_buffer);
@@ -5716,6 +5723,92 @@ settings_tooltip(tooltip_buffer); \
                                  "A fresh increment on a line already showing resets this timer.\n"
                                  "Default: %.1f s", DEFAULT_COMPACT_STACK_HOLD_TIME);
                         settings_tooltip(compact_stack_hold_tooltip_buffer);
+                    }
+
+                    // Both parts come out of the Hold Time, so shortening it above takes from the parent's part
+                    // first and only then from the criterion's. Only the criterion's part is stored.
+                    float replace_first_max = temp_settings.compact_stack_hold_time - COMPACT_STACK_REPLACE_PART_MIN;
+                    if (temp_settings.compact_stack_replace_first_time > replace_first_max)
+                        temp_settings.compact_stack_replace_first_time = replace_first_max;
+
+                    ImGui::Checkbox("Replace In Place", &temp_settings.compact_stack_replace_enabled);
+                    if (settings_tooltip_wanted()) {
+                        char compact_stack_replace_tooltip_buffer[640];
+                        snprintf(compact_stack_replace_tooltip_buffer, sizeof(compact_stack_replace_tooltip_buffer),
+                                 "Show a completed criterion or sub-stat and its parent one after the other\n"
+                                 "on the same line instead of on two lines: first \"Zombie\", then\n"
+                                 "\"Monsters Hunted (3/31)\".\n"
+                                 "Once a line shows its parent, older lines showing the same parent leave.\n"
+                                 "Default: %s", DEFAULT_COMPACT_STACK_REPLACE_ENABLED ? "On" : "Off");
+                        settings_tooltip(compact_stack_replace_tooltip_buffer);
+                    }
+
+                    if (temp_settings.compact_stack_replace_enabled) {
+                        if (ImGui::DragFloat("Criterion Time", &temp_settings.compact_stack_replace_first_time, 0.1f,
+                                             COMPACT_STACK_REPLACE_PART_MIN, replace_first_max, "%.1f s")) {
+                            if (temp_settings.compact_stack_replace_first_time > replace_first_max)
+                                temp_settings.compact_stack_replace_first_time = replace_first_max;
+                            if (temp_settings.compact_stack_replace_first_time < COMPACT_STACK_REPLACE_PART_MIN)
+                                temp_settings.compact_stack_replace_first_time = COMPACT_STACK_REPLACE_PART_MIN;
+                        }
+                        if (settings_tooltip_wanted()) {
+                            char compact_stack_first_tooltip_buffer[512];
+                            snprintf(compact_stack_first_tooltip_buffer, sizeof(compact_stack_first_tooltip_buffer),
+                                     "How long the criterion or sub-stat shows before its parent replaces it.\n"
+                                     "The Parent Time gets the rest of the Hold Time.\n"
+                                     "Default: %.1f s", DEFAULT_COMPACT_STACK_REPLACE_FIRST_TIME);
+                            settings_tooltip(compact_stack_first_tooltip_buffer);
+                        }
+
+                        float replace_parent_time = temp_settings.compact_stack_hold_time -
+                                                    temp_settings.compact_stack_replace_first_time;
+                        if (ImGui::DragFloat("Parent Time", &replace_parent_time, 0.1f,
+                                             COMPACT_STACK_REPLACE_PART_MIN, replace_first_max, "%.1f s")) {
+                            if (replace_parent_time > replace_first_max) replace_parent_time = replace_first_max;
+                            if (replace_parent_time < COMPACT_STACK_REPLACE_PART_MIN)
+                                replace_parent_time = COMPACT_STACK_REPLACE_PART_MIN;
+                            temp_settings.compact_stack_replace_first_time =
+                                    temp_settings.compact_stack_hold_time - replace_parent_time;
+                        }
+                        if (settings_tooltip_wanted()) {
+                            char compact_stack_parent_tooltip_buffer[512];
+                            snprintf(compact_stack_parent_tooltip_buffer, sizeof(compact_stack_parent_tooltip_buffer),
+                                     "How long the parent shows after it replaced the criterion or sub-stat.\n"
+                                     "The Criterion Time gets the rest of the Hold Time.\n"
+                                     "Default: %.1f s",
+                                     DEFAULT_COMPACT_STACK_HOLD_TIME - DEFAULT_COMPACT_STACK_REPLACE_FIRST_TIME);
+                            settings_tooltip(compact_stack_parent_tooltip_buffer);
+                        }
+
+                        // Needs real alpha for the same reason as Fade Out below.
+                        ImGui::BeginDisabled(!temp_settings.overlay_transparent);
+                        if (ImGui::DragFloat("Swap Fade", &temp_settings.compact_stack_swap_fade_time, 0.01f,
+                                             COMPACT_STACK_SWAP_FADE_TIME_MIN, COMPACT_STACK_SWAP_FADE_TIME_MAX,
+                                             "%.2f s")) {
+                            if (temp_settings.compact_stack_swap_fade_time < COMPACT_STACK_SWAP_FADE_TIME_MIN)
+                                temp_settings.compact_stack_swap_fade_time = COMPACT_STACK_SWAP_FADE_TIME_MIN;
+                            if (temp_settings.compact_stack_swap_fade_time > COMPACT_STACK_SWAP_FADE_TIME_MAX)
+                                temp_settings.compact_stack_swap_fade_time = COMPACT_STACK_SWAP_FADE_TIME_MAX;
+                        }
+                        ImGui::EndDisabled();
+                        if (settings_tooltip_wanted(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                            char compact_stack_swap_tooltip_buffer[640];
+                            if (temp_settings.overlay_transparent) {
+                                snprintf(compact_stack_swap_tooltip_buffer, sizeof(compact_stack_swap_tooltip_buffer),
+                                         "How long the change takes: the criterion or sub-stat fades out, then\n"
+                                         "its parent fades in. This counts towards the Parent Time.\n"
+                                         "0 swaps instantly.\n"
+                                         "Default: %.2f s", DEFAULT_COMPACT_STACK_SWAP_FADE_TIME);
+                            } else {
+                                snprintf(compact_stack_swap_tooltip_buffer, sizeof(compact_stack_swap_tooltip_buffer),
+                                         "Disabled because the overlay background is not transparent, so the\n"
+                                         "swap is instant right now.\n"
+                                         "Check Transparent next to the Overlay\n"
+                                         "Background Color to unlock this again.\n"
+                                         "Default: %.2f s", DEFAULT_COMPACT_STACK_SWAP_FADE_TIME);
+                            }
+                            settings_tooltip(compact_stack_swap_tooltip_buffer);
+                        }
                     }
 
                     if (ImGui::DragFloat("Animation Time", &temp_settings.compact_stack_rise_time, 0.01f,
