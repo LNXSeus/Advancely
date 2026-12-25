@@ -136,6 +136,51 @@ void settings_search_set_bottom_row_width(float width);
  */
 void settings_search_set_below_tabs_height(float height);
 
+// The controls below the tracker map, which the settings search lists next to the settings.
+enum TrackerControl {
+    TRACKER_CONTROL_NONE,
+    TRACKER_CONTROL_SEARCH,
+    TRACKER_CONTROL_VIEW,
+    TRACKER_CONTROL_ZOOM,
+    TRACKER_CONTROL_RESET_CAMERA,
+    TRACKER_CONTROL_LOCK_CAMERA,
+    TRACKER_CONTROL_LOCK_LAYOUT,
+    TRACKER_CONTROL_SELECTION_RECT,
+    TRACKER_CONTROL_MANUAL_LAYOUT,
+    TRACKER_CONTROL_VISIBILITY,
+    TRACKER_CONTROL_SETTINGS,
+    TRACKER_CONTROL_NOTES,
+};
+
+/**
+ * @brief Removes every tracker control from the search, before adding them again.
+ */
+void settings_search_clear_tracker_controls();
+
+/**
+ * @brief Adds a tracker control to the search.
+ * @param control The control a click on the result leads to.
+ * @param place Where it is, shown in place of the tab (e.g. "Tracker > View").
+ * @param label The name of the control.
+ * @param tooltip Its tooltip text.
+ * @param keywords Another name it should be found by, or "".
+ */
+void settings_search_add_tracker_control(TrackerControl control, const char *place, const char *label,
+                                         const char *tooltip, const char *keywords);
+
+/**
+ * @brief The tracker control chosen in the search since the last call. Its flash starts with this call.
+ * @return The control, or TRACKER_CONTROL_NONE.
+ */
+TrackerControl settings_search_take_tracker_jump();
+
+/**
+ * @brief Draws the flash around the last item if it is the control chosen in the search. Call right
+ * after the control, every frame.
+ * @param control The control that was just drawn.
+ */
+void settings_search_flash_tracker_control(TrackerControl control);
+
 /**
  * @brief Draws the search bar and, below it, the dropdown of matching settings. Call inside the
  * settings window.

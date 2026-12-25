@@ -1926,7 +1926,10 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
         ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, pos_y), ImGuiCond_Always);
     }
 
-    if (just_opened) settings_search_on_open();
+    if (just_opened) {
+        settings_search_on_open();
+        tracker_add_search_controls(t, app_settings);
+    }
     settings_search_prepare_window("Advancely Settings");
 
     // Window title

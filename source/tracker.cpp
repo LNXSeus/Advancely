@@ -43,6 +43,7 @@
 
 #include "imgui_internal.h"
 #include "combo_wheel.h"
+#include "settings_search.h" // For listing the control bar in the settings search
 
 // Helper macros for font scaling
 #define SET_FONT_SCALE(size, base_size) \
@@ -14409,7 +14410,177 @@ static void tracker_reset_camera(Tracker *t) {
     t->layout_locked = false;
 }
 
+// The tooltip of a control in the bar below the map or its View menu. The settings search lists these
+// controls by the same text. `locked` picks the text shown while the Visual Layout Editor locks it.
+static void tracker_control_tooltip(TrackerControl control, const AppSettings *settings, bool locked, char *buf,
+                                    size_t buf_size) {
+    char hotkey[96];
+    buf[0] = '\0';
+    switch (control) {
+        case TRACKER_CONTROL_SEARCH:
+            // Only for the settings search: the search box itself has a longer tooltip with a keyword list.
+            snprintf(buf, buf_size,
+                     "Search for goals by name, root name, icon path, or description (case-insensitive).\n"
+                     "You can also use Ctrl + F (or Cmd + F on macOS).\n"
+                     "Hover the search box for all of its indicator keywords.");
+            break;
+        case TRACKER_CONTROL_VIEW:
+            snprintf(buf, buf_size,
+                     "How the map is shown: Zoom, Reset Camera, the camera and\n"
+                     "layout locks, Manual Layout and Goal Visibility.\n"
+                     "Reset Camera, the locks and Manual Layout also have shortcuts (Settings > Hotkeys),\n"
+                     "which open this menu so you can see what changed.");
+            break;
+        case TRACKER_CONTROL_ZOOM:
+            snprintf(buf, buf_size,
+                     "Zoom level of the tracker map, between %.1fx and %.0fx.\n"
+                     "Drag for a rough value, or Ctrl + click (Cmd on macOS) to type an exact one.\n"
+                     "The mouse wheel over the map does the same thing around the cursor,\n"
+                     "unless 'Lock Camera' is on.\n"
+                     "The default pixel font is only pixel-sharp when zoom times font size is a whole\n"
+                     "multiple of 16, so type exactly 1x, 2x or 3x here with the default 16 pt font.",
+                     TRACKER_ZOOM_MIN, TRACKER_ZOOM_MAX);
+            break;
+        case TRACKER_CONTROL_RESET_CAMERA:
+            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_RESET_CAMERA], hotkey, sizeof(hotkey));
+            snprintf(buf, buf_size,
+                     "Resets camera position and zoom level to their defaults.\n"
+                     "Also unlocks the layout. A locked camera stays locked,\n"
+                     "since this button is a deliberate action rather than a stray scroll.\n"
+                     "Hotkey: %s (configurable in Settings > Hotkeys), only while the camera is unlocked.",
+                     hotkey);
+            break;
+        case TRACKER_CONTROL_LOCK_CAMERA:
+            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_LOCK_CAMERA], hotkey, sizeof(hotkey));
+            snprintf(buf, buf_size,
+                     "Ignores mouse wheel zooming and right/middle mouse dragging on the map,\n"
+                     "so a view you have set up cannot be nudged out of place by accident.\n"
+                     "The Zoom slider and Reset Camera above still work.\n"
+                     "Hotkey: %s (configurable in Settings > Hotkeys).", hotkey);
+            break;
+        case TRACKER_CONTROL_LOCK_LAYOUT:
+            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_LOCK_LAYOUT], hotkey, sizeof(hotkey));
+            snprintf(buf, buf_size,
+                     "Prevents the layout from rearranging when zooming or resizing the window.\n"
+                     "Adjusting the window width gives more control over\n"
+                     "the exact amount of goals displayed per row.\n"
+                     "Hotkey: %s (configurable in Settings > Hotkeys).\n\n"
+                     "This is about the automatic grid, so it applies to the whole map in\n"
+                     "'Auto Layout'. In 'Manual Layout' it only affects the goals that have no\n"
+                     "position of their own, the ones pushed into the grid to the right of\n"
+                     "everything you placed by hand.", hotkey);
+            break;
+        case TRACKER_CONTROL_SELECTION_RECT:
+            if (locked) {
+                snprintf(buf, buf_size,
+                         "Locked while the Visual Layout Editor is active.\n"
+                         "The editor has its own selection rectangle, which is always available.");
+                break;
+            }
+            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_TOGGLE_SWEEP], hotkey, sizeof(hotkey));
+            snprintf(buf, buf_size,
+                     "Left-drag across empty map to draw a rectangle that checks or unchecks\n"
+                     "every manual checkbox it covers at once. Mostly unchecked boxes get\n"
+                     "checked, mostly checked ones get unchecked.\n"
+                     "Hotkey: %s (configurable in Settings > Hotkeys).", hotkey);
+            break;
+        case TRACKER_CONTROL_MANUAL_LAYOUT:
+            if (locked) {
+                snprintf(buf, buf_size,
+                         "Locked while the Visual Layout Editor is active.\n"
+                         "The editor requires 'Manual Layout' to stay enabled.");
+                break;
+            }
+            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_TOGGLE_MANUAL_LAYOUT], hotkey, sizeof(hotkey));
+            snprintf(buf, buf_size,
+                     "Toggles between procedural 'Auto Layout' and 'Manual Layout'.\n"
+                     "Any non-manually placed goals get pushed to the right.\n"
+                     "Repositioning for the manual layout is done through the\n"
+                     "Template Editor's Visual Layout Editor.\n"
+                     "Hotkey: %s (configurable in Settings > Hotkeys).", hotkey);
+            break;
+        case TRACKER_CONTROL_VISIBILITY:
+            if (locked) {
+                snprintf(buf, buf_size,
+                         "Goal Visibility Mode\n"
+                         "Locked while the Visual Layout Editor is active.\n"
+                         "Every goal is forced visible (Show All) so you can\n"
+                         "reposition them, regardless of completion or hidden status.\n"
+                         "Close the Visual Layout Editor to change this again.");
+                break;
+            }
+            snprintf(buf, buf_size,
+                     "Goal Visibility Mode\n"
+                     "Quick switch for the mode + invert combo.\n\n"
+                     " - Hide All Completed: hides completed AND template-hidden goals.\n"
+                     " - Hide All Incomplete (Inverted): hides incomplete goals instead.\n"
+                     " - Hide Template-Hidden Only: hides only template-hidden goals.\n"
+                     " - Hide Template-Hidden (Inverted): same, but greys/fades incomplete goals.\n"
+                     " - Show All: nothing is hidden.\n"
+                     " - Show All (Inverted): nothing is hidden, but incomplete goals are greyed/faded.\n"
+                     " - Show Only Incomplete: hides completed goals and shows every incomplete one,\n"
+                     "   including template-hidden goals.\n"
+                     " - Show Only Completed: the reverse, only completed goals are shown,\n"
+                     "   including template-hidden ones.\n\n"
+                     "Changing this saves immediately and does not restart the overlay.");
+            break;
+        case TRACKER_CONTROL_SETTINGS:
+            snprintf(buf, buf_size,
+                     "Opens or closes the settings window, just like pressing ESC.\n"
+                     "It stays open while it needs a valid saves path or your account setup.");
+            break;
+        case TRACKER_CONTROL_NOTES:
+            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_TOGGLE_NOTES], hotkey, sizeof(hotkey));
+            snprintf(buf, buf_size,
+                     "Notes Window\n"
+                     "--------------------------------\n"
+                     "Toggles a persistent text editor for keeping notes.\n"
+                     "Hotkey: %s (configurable in Settings > Hotkeys).\n"
+                     "The system has two modes, configurable inside the window:\n\n"
+                     " - Per-World (Default): Notes are saved for each world individually.\n"
+                     "   The last 32 worlds are remembered.\n"
+                     " - Per-Template: Notes are shared for the currently loaded template permanently.\n\n"
+                     "--------------------------------\n"
+                     "The window's size and position are remembered across sessions.\n"
+                     "Anything you type is immediately saved.\n"
+                     "Hotkeys are disabled while typing in the notes window.\n"
+                     "The maximum note size is 64KB.", hotkey);
+            break;
+        default:
+            break;
+    }
+}
+
 // END OF STATIC FUNCTIONS ------------------------------------
+
+void tracker_add_search_controls(const Tracker *t, const AppSettings *settings) {
+    settings_search_clear_tracker_controls();
+    if (!t || !t->template_data) return; // the control bar isn't drawn without a template
+
+    static const struct {
+        TrackerControl control;
+        const char *place;
+        const char *label;
+        const char *keywords;
+    } controls[] = {
+        {TRACKER_CONTROL_SEARCH, "Tracker", "Search", ""},
+        {TRACKER_CONTROL_VIEW, "Tracker", "View", ""},
+        {TRACKER_CONTROL_VISIBILITY, "Tracker > View", "Goal Visibility", "Goal Hiding Mode"},
+        {TRACKER_CONTROL_ZOOM, "Tracker > View", "Zoom", ""},
+        {TRACKER_CONTROL_RESET_CAMERA, "Tracker > View", "Reset Camera", ""},
+        {TRACKER_CONTROL_LOCK_CAMERA, "Tracker > View", "Lock Camera", ""},
+        {TRACKER_CONTROL_LOCK_LAYOUT, "Tracker > View", "Lock Layout", ""},
+        {TRACKER_CONTROL_SELECTION_RECT, "Tracker > View", "Selection Rectangle", ""},
+        {TRACKER_CONTROL_MANUAL_LAYOUT, "Tracker > View", "Manual Layout", ""},
+        {TRACKER_CONTROL_SETTINGS, "Tracker", "Settings", ""},
+        {TRACKER_CONTROL_NOTES, "Tracker", "Notes", ""},
+    };
+    for (const auto &c: controls) {
+        char tooltip[1280];
+        tracker_control_tooltip(c.control, settings, false, tooltip, sizeof(tooltip));
+        settings_search_add_tracker_control(c.control, c.place, c.label, tooltip, c.keywords);
+    }
+}
 
 // Animate overlay, display more than just advancements
 void tracker_render_gui(Tracker *t, AppSettings *settings) {
@@ -15265,6 +15436,14 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
                                                         (float) settings->text_color.b / 255.f,
                                                         (float) ADVANCELY_FADED_ALPHA / 255.0f)); //
 
+    // A control chosen in the settings search flashes. Bar controls also raise the bar, since the
+    // settings window may cover it, and anything in the View menu opens that menu further down.
+    const TrackerControl search_jump = settings_search_take_tracker_jump();
+    const bool jump_opens_view_menu = search_jump != TRACKER_CONTROL_NONE && search_jump != TRACKER_CONTROL_SEARCH &&
+                                      search_jump != TRACKER_CONTROL_SETTINGS && search_jump != TRACKER_CONTROL_NOTES;
+    if (search_jump != TRACKER_CONTROL_NONE) ImGui::SetWindowFocus();
+    if (search_jump == TRACKER_CONTROL_SEARCH) t->focus_search_box_requested = true;
+
     // Render the "X" button OR an invisible dummy widget to hold the space
     if (t->search_buffer[0] != '\0') {
         if (ImGui::Button("X##ClearSearch", ImVec2(clear_button_width, 0))) {
@@ -15307,6 +15486,7 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
     ImGui::PopStyleColor(1);
     if (search_is_active) ImGui::PopStyleColor(); // Pop border color
 
+    settings_search_flash_tracker_control(TRACKER_CONTROL_SEARCH);
     if (ImGui::IsItemHovered()) {
         ImGui::BeginTooltip();
         ImGui::PushTextWrapPos(ImGui::GetFontSize() * 50.0f); // Helps the text wrap nicely
@@ -15604,19 +15784,17 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
         ImGui::OpenPopup("view_menu_popup");
         s_view_menu_auto_close_timer = 0.0f; // Asked for by hand, so it stays until dismissed.
     }
+    settings_search_flash_tracker_control(TRACKER_CONTROL_VIEW);
     // The menu hangs off the button rather than the mouse, so a shortcut press puts it in the same
     // place a click does no matter where the cursor happens to be. Anchored bottom-right, so it
     // grows up and to the left, away from the screen edges the control bar sits in.
     ImVec2 view_menu_anchor = ImVec2(ImGui::GetItemRectMax().x,
                                      ImGui::GetItemRectMin().y - style.ItemSpacing.y);
     if (ImGui::IsItemHovered() && !ImGui::IsPopupOpen("view_menu_popup")) {
-        char view_menu_tooltip_buffer[256];
-        snprintf(view_menu_tooltip_buffer, sizeof(view_menu_tooltip_buffer),
-                 "How the map is shown: Zoom, Reset Camera, the camera and\n"
-                 "layout locks, Manual Layout and Goal Visibility.\n"
-                 "Reset Camera, the locks and Manual Layout also have shortcuts (Settings > Hotkeys),\n"
-                 "which open this menu so you can see what changed.");
-        ImGui::SetTooltip("%s", view_menu_tooltip_buffer);
+        char control_tooltip_buffer[1280];
+        tracker_control_tooltip(TRACKER_CONTROL_VIEW, settings, false, control_tooltip_buffer,
+                                sizeof(control_tooltip_buffer));
+        ImGui::SetTooltip("%s", control_tooltip_buffer);
     }
 
     // A shortcut toggled one of the states below, so show the menu holding it. Another toggle
@@ -15625,6 +15803,12 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
         ImGui::OpenPopup("view_menu_popup");
         s_view_menu_auto_close_timer = VIEW_MENU_AUTO_CLOSE_DELAY + VIEW_MENU_FADE_DURATION;
         t->view_menu_open_requested = false;
+    }
+
+    // Opened from the settings search, so by hand too.
+    if (jump_opens_view_menu) {
+        ImGui::OpenPopup("view_menu_popup");
+        s_view_menu_auto_close_timer = 0.0f;
     }
 
     // Run the countdown and turn what is left of it into the window's opacity.
@@ -15677,17 +15861,12 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
             t->camera_offset.x += center_before_zoom.x * (old_zoom - t->zoom_level);
             t->camera_offset.y += center_before_zoom.y * (old_zoom - t->zoom_level);
         }
+        settings_search_flash_tracker_control(TRACKER_CONTROL_ZOOM);
         if (ImGui::IsItemHovered()) {
-            char zoom_tooltip_buffer[512];
-            snprintf(zoom_tooltip_buffer, sizeof(zoom_tooltip_buffer),
-                     "Zoom level of the tracker map, between %.1fx and %.0fx.\n"
-                     "Drag for a rough value, or Ctrl + click (Cmd on macOS) to type an exact one.\n"
-                     "The mouse wheel over the map does the same thing around the cursor,\n"
-                     "unless 'Lock Camera' is on.\n"
-                     "The default pixel font is only pixel-sharp when zoom times font size is a whole\n"
-                     "multiple of 16, so type exactly 1x, 2x or 3x here with the default 16 pt font.",
-                     TRACKER_ZOOM_MIN, TRACKER_ZOOM_MAX);
-            ImGui::SetTooltip("%s", zoom_tooltip_buffer);
+            char control_tooltip_buffer[1280];
+            tracker_control_tooltip(TRACKER_CONTROL_ZOOM, settings, false, control_tooltip_buffer,
+                                    sizeof(control_tooltip_buffer));
+            ImGui::SetTooltip("%s", control_tooltip_buffer);
         }
 
         ImGui::Separator();
@@ -15697,34 +15876,23 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
             tracker_reset_camera(t);
         }
 
+        settings_search_flash_tracker_control(TRACKER_CONTROL_RESET_CAMERA);
         if (ImGui::IsItemHovered()) {
-            char reset_camera_hotkey_label[96];
-            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_RESET_CAMERA],
-                                     reset_camera_hotkey_label, sizeof(reset_camera_hotkey_label));
-            char reset_layout_tooltip_buffer[1024];
-            snprintf(reset_layout_tooltip_buffer, sizeof(reset_layout_tooltip_buffer),
-                     "Resets camera position and zoom level to their defaults.\n"
-                     "Also unlocks the layout. A locked camera stays locked,\n"
-                     "since this button is a deliberate action rather than a stray scroll.\n"
-                     "Hotkey: %s (configurable in Settings > Hotkeys), only while the camera is unlocked.",
-                     reset_camera_hotkey_label);
-            ImGui::SetTooltip("%s", reset_layout_tooltip_buffer);
+            char control_tooltip_buffer[1280];
+            tracker_control_tooltip(TRACKER_CONTROL_RESET_CAMERA, settings, false, control_tooltip_buffer,
+                                    sizeof(control_tooltip_buffer));
+            ImGui::SetTooltip("%s", control_tooltip_buffer);
         }
 
         // "Lock Camera" checkbox
         ImGui::Checkbox("Lock Camera", &t->camera_locked);
 
+        settings_search_flash_tracker_control(TRACKER_CONTROL_LOCK_CAMERA);
         if (ImGui::IsItemHovered()) {
-            char lock_camera_hotkey_label[96];
-            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_LOCK_CAMERA],
-                                     lock_camera_hotkey_label, sizeof(lock_camera_hotkey_label));
-            char lock_camera_tooltip_buffer[1024];
-            snprintf(lock_camera_tooltip_buffer, sizeof(lock_camera_tooltip_buffer),
-                     "Ignores mouse wheel zooming and right/middle mouse dragging on the map,\n"
-                     "so a view you have set up cannot be nudged out of place by accident.\n"
-                     "The Zoom slider and Reset Camera above still work.\n"
-                     "Hotkey: %s (configurable in Settings > Hotkeys).", lock_camera_hotkey_label);
-            ImGui::SetTooltip("%s", lock_camera_tooltip_buffer);
+            char control_tooltip_buffer[1280];
+            tracker_control_tooltip(TRACKER_CONTROL_LOCK_CAMERA, settings, false, control_tooltip_buffer,
+                                    sizeof(control_tooltip_buffer));
+            ImGui::SetTooltip("%s", control_tooltip_buffer);
         }
 
         // "Lock Layout" checkbox
@@ -15735,21 +15903,12 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
             }
         }
 
+        settings_search_flash_tracker_control(TRACKER_CONTROL_LOCK_LAYOUT);
         if (ImGui::IsItemHovered()) {
-            char lock_layout_hotkey_label[96];
-            app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_LOCK_LAYOUT],
-                                     lock_layout_hotkey_label, sizeof(lock_layout_hotkey_label));
-            char lock_layout_tooltip_buffer[1024];
-            snprintf(lock_layout_tooltip_buffer, sizeof(lock_layout_tooltip_buffer),
-                     "Prevents the layout from rearranging when zooming or resizing the window.\n"
-                     "Adjusting the window width gives more control over\n"
-                     "the exact amount of goals displayed per row.\n"
-                     "Hotkey: %s (configurable in Settings > Hotkeys).\n\n"
-                     "This is about the automatic grid, so it applies to the whole map in\n"
-                     "'Auto Layout'. In 'Manual Layout' it only affects the goals that have no\n"
-                     "position of their own, the ones pushed into the grid to the right of\n"
-                     "everything you placed by hand.", lock_layout_hotkey_label);
-            ImGui::SetTooltip("%s", lock_layout_tooltip_buffer);
+            char control_tooltip_buffer[1280];
+            tracker_control_tooltip(TRACKER_CONTROL_LOCK_LAYOUT, settings, false, control_tooltip_buffer,
+                                    sizeof(control_tooltip_buffer));
+            ImGui::SetTooltip("%s", control_tooltip_buffer);
         }
 
         // "Selection Rectangle" checkbox. Sits with the two locks since, like them, it is about
@@ -15758,23 +15917,13 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
         ImGui::BeginDisabled(t->is_visual_layout_editing);
         ImGui::Checkbox("Selection Rectangle", &t->sweep_enabled);
         ImGui::EndDisabled();
+        settings_search_flash_tracker_control(TRACKER_CONTROL_SELECTION_RECT);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            char sweep_tooltip_buffer[1024];
-            if (t->is_visual_layout_editing) {
-                snprintf(sweep_tooltip_buffer, sizeof(sweep_tooltip_buffer),
-                         "Locked while the Visual Layout Editor is active.\n"
-                         "The editor has its own selection rectangle, which is always available.");
-            } else {
-                char sweep_hotkey_label[96];
-                app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_TOGGLE_SWEEP],
-                                         sweep_hotkey_label, sizeof(sweep_hotkey_label));
-                snprintf(sweep_tooltip_buffer, sizeof(sweep_tooltip_buffer),
-                         "Left-drag across empty map to draw a rectangle that checks or unchecks\n"
-                         "every manual checkbox it covers at once. Mostly unchecked boxes get\n"
-                         "checked, mostly checked ones get unchecked.\n"
-                         "Hotkey: %s (configurable in Settings > Hotkeys).", sweep_hotkey_label);
-            }
-            ImGui::SetTooltip("%s", sweep_tooltip_buffer);
+            char control_tooltip_buffer[1280];
+            tracker_control_tooltip(TRACKER_CONTROL_SELECTION_RECT, settings, t->is_visual_layout_editing,
+                                    control_tooltip_buffer,
+                                    sizeof(control_tooltip_buffer));
+            ImGui::SetTooltip("%s", control_tooltip_buffer);
         }
 
         ImGui::Separator();
@@ -15789,24 +15938,13 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
         }
         ImGui::EndDisabled();
         // Hover text outside the disabled scope so the tooltip still shows while the checkbox is locked.
+        settings_search_flash_tracker_control(TRACKER_CONTROL_MANUAL_LAYOUT);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            char tooltip_buffer[512];
-            if (t->is_visual_layout_editing) {
-                snprintf(tooltip_buffer, sizeof(tooltip_buffer),
-                         "Locked while the Visual Layout Editor is active.\n"
-                         "The editor requires 'Manual Layout' to stay enabled.");
-            } else {
-                char manual_layout_hotkey_label[96];
-                app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_TOGGLE_MANUAL_LAYOUT],
-                                         manual_layout_hotkey_label, sizeof(manual_layout_hotkey_label));
-                snprintf(tooltip_buffer, sizeof(tooltip_buffer),
-                         "Toggles between procedural 'Auto Layout' and 'Manual Layout'.\n"
-                         "Any non-manually placed goals get pushed to the right.\n"
-                         "Repositioning for the manual layout is done through the\n"
-                         "Template Editor's Visual Layout Editor.\n"
-                         "Hotkey: %s (configurable in Settings > Hotkeys).", manual_layout_hotkey_label);
-            }
-            ImGui::SetTooltip("%s", tooltip_buffer);
+            char control_tooltip_buffer[1280];
+            tracker_control_tooltip(TRACKER_CONTROL_MANUAL_LAYOUT, settings, t->is_visual_layout_editing,
+                                    control_tooltip_buffer,
+                                    sizeof(control_tooltip_buffer));
+            ImGui::SetTooltip("%s", control_tooltip_buffer);
         }
 
         ImGui::Separator();
@@ -15863,32 +16001,13 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
                 }
                 ImGui::EndCombo();
             }
+            settings_search_flash_tracker_control(TRACKER_CONTROL_VISIBILITY);
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                char tooltip_buffer[1024];
-                if (t->is_visual_layout_editing) {
-                    snprintf(tooltip_buffer, sizeof(tooltip_buffer),
-                             "Goal Visibility Mode\n"
-                             "Locked while the Visual Layout Editor is active.\n"
-                             "Every goal is forced visible (Show All) so you can\n"
-                             "reposition them, regardless of completion or hidden status.\n"
-                             "Close the Visual Layout Editor to change this again.");
-                } else {
-                    snprintf(tooltip_buffer, sizeof(tooltip_buffer),
-                             "Goal Visibility Mode\n"
-                             "Quick switch for the mode + invert combo.\n\n"
-                             " - Hide All Completed: hides completed AND template-hidden goals.\n"
-                             " - Hide All Incomplete (Inverted): hides incomplete goals instead.\n"
-                             " - Hide Template-Hidden Only: hides only template-hidden goals.\n"
-                             " - Hide Template-Hidden (Inverted): same, but greys/fades incomplete goals.\n"
-                             " - Show All: nothing is hidden.\n"
-                             " - Show All (Inverted): nothing is hidden, but incomplete goals are greyed/faded.\n"
-                             " - Show Only Incomplete: hides completed goals and shows every incomplete one,\n"
-                             "   including template-hidden goals.\n"
-                             " - Show Only Completed: the reverse, only completed goals are shown,\n"
-                             "   including template-hidden ones.\n\n"
-                             "Changing this saves immediately and does not restart the overlay.");
-                }
-                ImGui::SetTooltip("%s", tooltip_buffer);
+                char control_tooltip_buffer[1280];
+                tracker_control_tooltip(TRACKER_CONTROL_VISIBILITY, settings, t->is_visual_layout_editing,
+                                        control_tooltip_buffer,
+                                        sizeof(control_tooltip_buffer));
+                ImGui::SetTooltip("%s", control_tooltip_buffer);
             }
         }
         ImGui::EndDisabled();
@@ -15908,12 +16027,12 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
     if (ImGui::Button(settings_button_label)) {
         t->settings_button_pressed = true;
     }
+    settings_search_flash_tracker_control(TRACKER_CONTROL_SETTINGS);
     if (ImGui::IsItemHovered()) {
-        char settings_button_tooltip_buffer[256];
-        snprintf(settings_button_tooltip_buffer, sizeof(settings_button_tooltip_buffer),
-                 "Opens or closes the settings window, just like pressing ESC.\n"
-                 "It stays open while it needs a valid saves path or your account setup.");
-        ImGui::SetTooltip("%s", settings_button_tooltip_buffer);
+        char control_tooltip_buffer[1280];
+        tracker_control_tooltip(TRACKER_CONTROL_SETTINGS, settings, false, control_tooltip_buffer,
+                                sizeof(control_tooltip_buffer));
+        ImGui::SetTooltip("%s", control_tooltip_buffer);
     }
 
     ImGui::SameLine();
@@ -15921,26 +16040,12 @@ void tracker_render_gui(Tracker *t, AppSettings *settings) {
     // The "Notes" checkbox stays in the bar. The View menu is about how the map itself is drawn,
     // and the notes are a window of their own that has nothing to do with the view.
     ImGui::Checkbox("Notes", &t->notes_window_open);
+    settings_search_flash_tracker_control(TRACKER_CONTROL_NOTES);
     if (ImGui::IsItemHovered()) {
-        char notes_hotkey_label[96];
-        app_hotkey_display_label(&settings->app_hotkeys[APP_HOTKEY_TOGGLE_NOTES],
-                                 notes_hotkey_label, sizeof(notes_hotkey_label));
-        char notes_tooltip_buffer[1024];
-        snprintf(notes_tooltip_buffer, sizeof(notes_tooltip_buffer),
-                 "Notes Window\n"
-                 "--------------------------------\n"
-                 "Toggles a persistent text editor for keeping notes.\n"
-                 "Hotkey: %s (configurable in Settings > Hotkeys).\n"
-                 "The system has two modes, configurable inside the window:\n\n"
-                 " - Per-World (Default): Notes are saved for each world individually.\n"
-                 "   The last 32 worlds are remembered.\n"
-                 " - Per-Template: Notes are shared for the currently loaded template permanently.\n\n"
-                 "--------------------------------\n"
-                 "The window's size and position are remembered across sessions.\n"
-                 "Anything you type is immediately saved.\n"
-                 "Hotkeys are disabled while typing in the notes window.\n"
-                 "The maximum note size is 64KB.", notes_hotkey_label);
-        ImGui::SetTooltip("%s", notes_tooltip_buffer);
+        char control_tooltip_buffer[1280];
+        tracker_control_tooltip(TRACKER_CONTROL_NOTES, settings, false, control_tooltip_buffer,
+                                sizeof(control_tooltip_buffer));
+        ImGui::SetTooltip("%s", control_tooltip_buffer);
     }
 
     ImGui::PopStyleColor(5); // Pop the style colors, there's 5 of them

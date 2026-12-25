@@ -680,7 +680,8 @@ Nearly everything about the overlay can be adjusted in the settings window:
   `Compact` mode, what the panel cycles through and what pops out into the stack.
 
 Every setting is explained in its tooltip, and the settings search (`Ctrl+F` / `Cmd+F`) finds any of them by name or
-tooltip text.
+tooltip text. It also finds the tracker's `Search`, `View`, `Settings` and `Notes` controls, including everything inside
+the `View` menu such as the goal visibility mode.
 
 </details>
 

@@ -486,6 +486,15 @@ void tracker_render(Tracker *t, const AppSettings *settings);
 void tracker_render_gui(Tracker *t, AppSettings *settings);
 
 /**
+ * @brief Lists the controls below the map (Search, View and everything in it, Settings, Notes) in the
+ * settings search.
+ *
+ * @param t A pointer to the Tracker struct.
+ * @param settings A pointer to the application settings, for the hotkeys named in the tooltips.
+ */
+void tracker_add_search_controls(const Tracker *t, const AppSettings *settings);
+
+/**
  * @brief Reloads settings, frees all old template data, and loads a new template.
  *
  * This function is called at runtime when settings have changed to allow for

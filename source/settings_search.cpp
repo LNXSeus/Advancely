@@ -49,6 +49,7 @@ struct SearchEntry {
     ImVec2 rel_max;
     ImVec2 anchor; // where the widget with `id` started; the rect moves along with it
     ImGuiID section = 0; // the collapsing header it sits under, opened when jumping to it
+    TrackerControl tracker_control = TRACKER_CONTROL_NONE; // set for a control outside the settings window
 };
 
 struct ItemRef {
@@ -77,6 +78,7 @@ static bool s_retry_allowed = false;
 static bool s_retry_pending = false;
 static std::vector<SearchEntry> s_building;
 static std::vector<SearchEntry> s_index;
+static std::vector<SearchEntry> s_tracker_controls;
 static std::vector<std::string> s_indexed_tabs;
 static std::string s_original_tab;
 
@@ -120,6 +122,9 @@ static std::string s_flash_tab;
 static ImVec2 s_flash_min; // relative to the tab's scroll region content
 static ImVec2 s_flash_max;
 static double s_flash_start = -1.0;
+static TrackerControl s_tracker_jump = TRACKER_CONTROL_NONE; // waits for the tracker to pick it up
+static TrackerControl s_tracker_flash = TRACKER_CONTROL_NONE;
+static double s_tracker_flash_start = 0.0;
 
 // ---------------------------------------------------------------------------------------------------
 // Text helpers
@@ -447,32 +452,86 @@ static void update_jump(const std::string &open_tab) {
     if (++s_jump_scrolls >= SEARCH_JUMP_SCROLL_FRAMES) s_jump_active = false;
 }
 
-// A frame around the chosen setting that holds briefly, then fades out.
+// How visible a flash still is: it holds briefly, then fades out. 0 once it is over.
+static float flash_alpha(double start) {
+    const float elapsed = (float) (ImGui::GetTime() - start);
+    const float hold = SEARCH_FLASH_SECONDS / 3.0f;
+    if (elapsed >= SEARCH_FLASH_SECONDS) return 0.0f;
+    return elapsed < hold ? 1.0f : 1.0f - (elapsed - hold) / (SEARCH_FLASH_SECONDS - hold);
+}
+
+static void draw_flash_frame(ImDrawList *draw_list, const ImVec2 &item_min, const ImVec2 &item_max, float alpha) {
+    const ImGuiStyle &style = ImGui::GetStyle();
+    const ImVec2 min(item_min.x - style.FramePadding.x, item_min.y - style.FramePadding.y);
+    const ImVec2 max(item_max.x + style.FramePadding.x, item_max.y + style.FramePadding.y);
+    ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_NavCursor);
+    color.w = 0.25f * alpha;
+    draw_list->AddRectFilled(min, max, ImGui::GetColorU32(color), style.FrameRounding);
+    color.w = alpha;
+    draw_list->AddRect(min, max, ImGui::GetColorU32(color), style.FrameRounding, 0, 2.0f);
+}
+
+// The flash around the chosen setting.
 static void draw_flash(const std::string &open_tab) {
     if (s_flash_start < 0.0) return;
-    const float elapsed = (float) (ImGui::GetTime() - s_flash_start);
-    if (open_tab != s_flash_tab || elapsed >= SEARCH_FLASH_SECONDS) {
+    const float alpha = flash_alpha(s_flash_start);
+    if (open_tab != s_flash_tab || alpha <= 0.0f) {
         s_flash_start = -1.0;
         return;
     }
-    const float hold = SEARCH_FLASH_SECONDS / 3.0f;
-    const float alpha = elapsed < hold ? 1.0f : 1.0f - (elapsed - hold) / (SEARCH_FLASH_SECONDS - hold);
 
     ImGuiWindow *window = GImGui->CurrentWindow;
-    const ImGuiStyle &style = ImGui::GetStyle();
     const ImVec2 origin(window->Pos.x - window->Scroll.x, window->Pos.y - window->Scroll.y);
-    const ImVec2 min(origin.x + s_flash_min.x - style.FramePadding.x, origin.y + s_flash_min.y - style.FramePadding.y);
-    const ImVec2 max(origin.x + s_flash_max.x + style.FramePadding.x, origin.y + s_flash_max.y + style.FramePadding.y);
     // The scroll region has no padding of its own, so the frame may reach into the window's padding.
     const float pad_x = window->ParentWindow ? window->ParentWindow->WindowPadding.x : 0.0f;
     window->DrawList->PushClipRect(ImVec2(window->Pos.x - pad_x, window->Pos.y),
                                    ImVec2(window->Pos.x + window->Size.x + pad_x, window->Pos.y + window->Size.y));
-    ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_NavCursor);
-    color.w = 0.25f * alpha;
-    window->DrawList->AddRectFilled(min, max, ImGui::GetColorU32(color), style.FrameRounding);
-    color.w = alpha;
-    window->DrawList->AddRect(min, max, ImGui::GetColorU32(color), style.FrameRounding, 0, 2.0f);
+    draw_flash_frame(window->DrawList, ImVec2(origin.x + s_flash_min.x, origin.y + s_flash_min.y),
+                     ImVec2(origin.x + s_flash_max.x, origin.y + s_flash_max.y), alpha);
     window->DrawList->PopClipRect();
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Controls outside the settings window (the bar below the tracker map)
+// ---------------------------------------------------------------------------------------------------
+
+void settings_search_clear_tracker_controls() {
+    s_tracker_controls.clear();
+}
+
+void settings_search_add_tracker_control(TrackerControl control, const char *place, const char *label,
+                                         const char *tooltip, const char *keywords) {
+    SearchEntry entry;
+    entry.tab = place;
+    entry.label = label;
+    entry.tooltip = tooltip;
+    entry.keywords = keywords;
+    entry.id = 0;
+    entry.tracker_control = control;
+    s_tracker_controls.push_back(entry);
+}
+
+TrackerControl settings_search_take_tracker_jump() {
+    const TrackerControl control = s_tracker_jump;
+    s_tracker_jump = TRACKER_CONTROL_NONE;
+    if (control != TRACKER_CONTROL_NONE) {
+        s_tracker_flash = control;
+        s_tracker_flash_start = ImGui::GetTime();
+    }
+    return control;
+}
+
+void settings_search_flash_tracker_control(TrackerControl control) {
+    if (control == TRACKER_CONTROL_NONE || control != s_tracker_flash) return;
+    const float alpha = flash_alpha(s_tracker_flash_start);
+    if (alpha <= 0.0f) {
+        s_tracker_flash = TRACKER_CONTROL_NONE;
+        return;
+    }
+    // A menu that just opened is laid out hidden first, and its position isn't final yet.
+    if (GImGui->CurrentWindow->Hidden) return;
+    // The foreground list isn't clipped to the bar, which is only as tall as its buttons.
+    draw_flash_frame(ImGui::GetForegroundDrawList(), ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), alpha);
 }
 
 float settings_search_window_height() {
@@ -750,12 +809,16 @@ static std::vector<std::string> query_words() {
     return words;
 }
 
-// Every word has to appear in the name, tooltip or tab. Name matches come first.
-static std::vector<int> find_results(const std::vector<std::string> &words) {
-    std::vector<int> name_hits;
-    std::vector<int> other_hits;
-    for (int i = 0; i < (int) s_index.size(); i++) {
-        const SearchEntry &entry = s_index[i];
+// Every word has to appear in the name, tooltip or tab. Name matches come first. In both groups the few
+// tracker controls lead, which would otherwise get lost between the settings.
+static std::vector<const SearchEntry *> find_results(const std::vector<std::string> &words) {
+    std::vector<const SearchEntry *> name_hits;
+    std::vector<const SearchEntry *> other_hits;
+    std::vector<const SearchEntry *> entries;
+    for (const auto &entry: s_tracker_controls) entries.push_back(&entry);
+    for (const auto &entry: s_index) entries.push_back(&entry);
+    for (const SearchEntry *candidate: entries) {
+        const SearchEntry &entry = *candidate;
         std::string label = to_lower(entry.label);
         std::string tooltip = to_lower(entry.tooltip);
         std::string tab = to_lower(entry.tab);
@@ -772,7 +835,7 @@ static std::vector<int> find_results(const std::vector<std::string> &words) {
             }
         }
         if (!all) continue;
-        (all_in_label ? name_hits : other_hits).push_back(i);
+        (all_in_label ? name_hits : other_hits).push_back(candidate);
     }
     name_hits.insert(name_hits.end(), other_hits.begin(), other_hits.end());
     return name_hits;
@@ -813,6 +876,12 @@ static std::string snippet_for(const SearchEntry &entry, const std::vector<std::
 }
 
 static void choose_result(const SearchEntry &entry) {
+    if (entry.tracker_control != TRACKER_CONTROL_NONE) {
+        s_tracker_jump = entry.tracker_control;
+        s_dropdown_suppressed = true;
+        ImGui::ClearActiveID();
+        return;
+    }
     s_select_tab = entry.tab;
     queue_tab_selection();
     s_jump = entry;
@@ -826,7 +895,7 @@ static void choose_result(const SearchEntry &entry) {
 
 static void draw_dropdown(const ImVec2 &pos, float width, bool input_active, bool enter_pressed) {
     std::vector<std::string> words = query_words();
-    std::vector<int> results = find_results(words);
+    std::vector<const SearchEntry *> results = find_results(words);
     const int shown = std::min((int) results.size(), SEARCH_MAX_RESULTS);
     if (s_highlight >= shown) s_highlight = shown > 0 ? shown - 1 : 0;
 
@@ -867,7 +936,7 @@ static void draw_dropdown(const ImVec2 &pos, float width, bool input_active, boo
     }
     const ImVec4 dim = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
     for (int r = 0; r < shown; r++) {
-        const SearchEntry &entry = s_index[results[r]];
+        const SearchEntry &entry = *results[r];
         ImGui::PushID(r);
         const ImVec2 top_left = ImGui::GetCursorScreenPos();
         if (ImGui::Selectable("##result", r == s_highlight, ImGuiSelectableFlags_None, ImVec2(0.0f, row_h))) {
@@ -911,7 +980,7 @@ static void draw_dropdown(const ImVec2 &pos, float width, bool input_active, boo
     if (chosen < 0 && enter_pressed && shown > 0) chosen = s_highlight;
     ImGui::End();
 
-    if (chosen >= 0) choose_result(s_index[results[chosen]]);
+    if (chosen >= 0) choose_result(*results[chosen]);
 }
 
 void settings_search_bar() {
@@ -967,6 +1036,7 @@ void settings_search_bar() {
                  "Search every setting by its name, its tooltip or its tab (case-insensitive).\n"
                  "Several words must all match. Use the arrow keys and ENTER, or click a result,\n"
                  "to jump to it.\n"
+                 "The tracker's Search, View, Settings and Notes controls are listed too.\n"
                  "Press Ctrl+F or Cmd+F to focus.\n\n"
                  "Settings that only show up while another setting is turned on are found\n"
                  "after closing and reopening the settings window with that setting on.");
