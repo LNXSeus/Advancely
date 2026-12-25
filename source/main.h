@@ -96,7 +96,7 @@ void get_loose_file_path(const char *file_name, char *out, size_t out_size);
 #define ADVANCELY_VERSION "v1.9.1" // vMAJOR.MINOR.PATCH // Update this always, SAME FORMAT ON RELEASE TAG!
 // PRIVATE BUILD SWITCH: 1 = unofficial build without the overlay's promo/socials/donation text, only for
 // people I hand it to personally. NEVER release this as 1. CI still builds it, but flags the run with a warning.
-#define ADVANCELY_PRIVATE_NO_PROMO_BUILD 0
+#define ADVANCELY_PRIVATE_NO_PROMO_BUILD 1
 #if ADVANCELY_PRIVATE_NO_PROMO_BUILD
 #pragma message("WARNING: ADVANCELY_PRIVATE_NO_PROMO_BUILD is ON (main.h). Private build only, set it back to 0!")
 #endif
