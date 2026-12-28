@@ -27,7 +27,9 @@ static const Supporter SUPPORTERS[] = {
     {"Zesskyo", 10.0f},
     {"diggitydingdong", 100.0f},
     {"McMonkey819", 40.0f},
-    {"kittymmeow", 50.0f}
+    {"kittymmeow", 50.0f},
+    {"okay1272", 3.77f}
+
 };
 static const int NUM_SUPPORTERS = (int) (sizeof(SUPPORTERS) / sizeof(Supporter));
 

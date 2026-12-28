@@ -1432,9 +1432,10 @@ bool support_advancely_button(const char *label) {
 // Padding between a supporter chip's edge and its text
 static const ImVec2 SUPPORTER_CHIP_PAD(8.0f, 2.0f);
 
-// Formats the amount part of a supporter chip ("  $50")
+// Formats the amount part of a supporter chip ("  $50"), with cents only when the amount isn't whole ("  $3.77")
 static void supporter_chip_amount(const Supporter &supporter, char *buf, size_t buf_size) {
-    snprintf(buf, buf_size, "  $%.0f", supporter.amount);
+    const bool whole = supporter.amount == std::floor(supporter.amount);
+    snprintf(buf, buf_size, "  $%.*f", whole ? 0 : 2, supporter.amount);
 }
 
 // Full size of a supporter chip: name + amount text plus padding

@@ -68,18 +68,11 @@
 Love using Advancely? You can have your name immortalized in the tracker!
 
 <p align="center">
-  <img src="readme_assets/Supporters_Screen_Overlay_v1.8.2.png" alt="Supporters Screen">
+  <img src="readme_assets/Supporters_Screen_Overlay_v1.9.1.png" alt="Supporters Screen">
 </p>
 
-**Supporters:**
-
-* diggitydingdong: $100
-* kittymmeow: $50
-* McMonkey819: $40
-* Totorewa: $31
-* ethansplace98: $30
-* zurtleTif: $20
-* Zesskyo: $10
+**Supporters:** diggitydingdong (\$100) · kittymmeow (\$50) · McMonkey819 (\$40) · Totorewa (\$31) · ethansplace98 (\$30) ·
+zurtleTif (\$20) · Zesskyo (\$10) · okay1272 (\$3.77)
 
 Simply [**donate here**](https://streamlabs.com/lnxseus/tip) and include the word "**Advancely**" in your donation
 message. Your name will be added permanently to two places:
