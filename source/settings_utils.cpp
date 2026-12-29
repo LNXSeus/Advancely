@@ -1323,6 +1323,22 @@ void settings_set_defaults(AppSettings *settings) {
     settings->adv_bg_half_done_path[sizeof(settings->adv_bg_half_done_path) - 1] = '\0';
     strncpy(settings->adv_bg_done_path, DEFAULT_ADV_BG_DONE_PATH, sizeof(settings->adv_bg_done_path) - 1);
     settings->adv_bg_done_path[sizeof(settings->adv_bg_done_path) - 1] = '\0';
+    settings->overlay_custom_bg_enabled = DEFAULT_OVERLAY_CUSTOM_BG_ENABLED;
+    settings->overlay_bg_alternate_enabled = DEFAULT_OVERLAY_BG_ALTERNATE_ENABLED;
+    snprintf(settings->overlay_adv_bg_path, sizeof(settings->overlay_adv_bg_path), "%s",
+             DEFAULT_ADV_BG_PATH);
+    snprintf(settings->overlay_adv_bg_half_done_path, sizeof(settings->overlay_adv_bg_half_done_path), "%s",
+             DEFAULT_ADV_BG_HALF_DONE_PATH);
+    snprintf(settings->overlay_adv_bg_done_path, sizeof(settings->overlay_adv_bg_done_path), "%s",
+             DEFAULT_ADV_BG_DONE_PATH);
+    snprintf(settings->overlay_adv_bg_alternate_path, sizeof(settings->overlay_adv_bg_alternate_path), "%s",
+             DEFAULT_OVERLAY_ADV_BG_ALTERNATE_PATH);
+    snprintf(settings->overlay_adv_bg_alternate_half_done_path,
+             sizeof(settings->overlay_adv_bg_alternate_half_done_path), "%s",
+             DEFAULT_OVERLAY_ADV_BG_ALTERNATE_HALF_DONE_PATH);
+    snprintf(settings->overlay_adv_bg_alternate_done_path,
+             sizeof(settings->overlay_adv_bg_alternate_done_path), "%s",
+             DEFAULT_OVERLAY_ADV_BG_ALTERNATE_DONE_PATH);
 
     // Icon size and position within the background texture
     settings->adv_icon_size = DEFAULT_ADV_ICON_SIZE;
@@ -2169,6 +2185,46 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
             strncpy(settings->adv_bg_done_path, DEFAULT_ADV_BG_DONE_PATH, sizeof(settings->adv_bg_done_path) - 1);
             settings->adv_bg_done_path[sizeof(settings->adv_bg_done_path) - 1] = '\0';
             defaults_were_used = true;
+        }
+
+        // --- Overlay background textures ---
+        const cJSON *overlay_custom_bg = cJSON_GetObjectItem(visual_settings, "overlay_custom_bg_enabled");
+        if (overlay_custom_bg && cJSON_IsBool(overlay_custom_bg)) {
+            settings->overlay_custom_bg_enabled = cJSON_IsTrue(overlay_custom_bg);
+        } else {
+            settings->overlay_custom_bg_enabled = DEFAULT_OVERLAY_CUSTOM_BG_ENABLED;
+            defaults_were_used = true;
+        }
+
+        const cJSON *overlay_bg_alternate = cJSON_GetObjectItem(visual_settings, "overlay_bg_alternate_enabled");
+        if (overlay_bg_alternate && cJSON_IsBool(overlay_bg_alternate)) {
+            settings->overlay_bg_alternate_enabled = cJSON_IsTrue(overlay_bg_alternate);
+        } else {
+            settings->overlay_bg_alternate_enabled = DEFAULT_OVERLAY_BG_ALTERNATE_ENABLED;
+            defaults_were_used = true;
+        }
+
+        const struct {
+            const char *key;
+            char *path; // MAX_PATH_LENGTH
+            const char *default_path;
+        } overlay_bg_paths[] = {
+            {"overlay_adv_bg_path", settings->overlay_adv_bg_path, DEFAULT_ADV_BG_PATH},
+            {"overlay_adv_bg_half_done_path", settings->overlay_adv_bg_half_done_path, DEFAULT_ADV_BG_HALF_DONE_PATH},
+            {"overlay_adv_bg_done_path", settings->overlay_adv_bg_done_path, DEFAULT_ADV_BG_DONE_PATH},
+            {"overlay_adv_bg_alternate_path", settings->overlay_adv_bg_alternate_path,
+             DEFAULT_OVERLAY_ADV_BG_ALTERNATE_PATH},
+            {"overlay_adv_bg_alternate_half_done_path", settings->overlay_adv_bg_alternate_half_done_path,
+             DEFAULT_OVERLAY_ADV_BG_ALTERNATE_HALF_DONE_PATH},
+            {"overlay_adv_bg_alternate_done_path", settings->overlay_adv_bg_alternate_done_path,
+             DEFAULT_OVERLAY_ADV_BG_ALTERNATE_DONE_PATH},
+        };
+        for (const auto &bg: overlay_bg_paths) {
+            const cJSON *bg_json = cJSON_GetObjectItem(visual_settings, bg.key);
+            bool bg_valid = bg_json && cJSON_IsString(bg_json);
+            if (!bg_valid) defaults_were_used = true;
+            strncpy(bg.path, bg_valid ? bg_json->valuestring : bg.default_path, MAX_PATH_LENGTH - 1);
+            bg.path[MAX_PATH_LENGTH - 1] = '\0';
         }
 
         // --- Icon size and position within the background texture ---
@@ -3312,6 +3368,22 @@ static bool settings_apply_json(AppSettings *settings, cJSON *json) {
         settings->adv_bg_half_done_path[sizeof(settings->adv_bg_half_done_path) - 1] = '\0';
         strncpy(settings->adv_bg_done_path, DEFAULT_ADV_BG_DONE_PATH, sizeof(settings->adv_bg_done_path) - 1);
         settings->adv_bg_done_path[sizeof(settings->adv_bg_done_path) - 1] = '\0';
+        settings->overlay_custom_bg_enabled = DEFAULT_OVERLAY_CUSTOM_BG_ENABLED;
+        settings->overlay_bg_alternate_enabled = DEFAULT_OVERLAY_BG_ALTERNATE_ENABLED;
+        snprintf(settings->overlay_adv_bg_path, sizeof(settings->overlay_adv_bg_path), "%s",
+                 DEFAULT_ADV_BG_PATH);
+        snprintf(settings->overlay_adv_bg_half_done_path, sizeof(settings->overlay_adv_bg_half_done_path), "%s",
+                 DEFAULT_ADV_BG_HALF_DONE_PATH);
+        snprintf(settings->overlay_adv_bg_done_path, sizeof(settings->overlay_adv_bg_done_path), "%s",
+                 DEFAULT_ADV_BG_DONE_PATH);
+        snprintf(settings->overlay_adv_bg_alternate_path, sizeof(settings->overlay_adv_bg_alternate_path), "%s",
+                 DEFAULT_OVERLAY_ADV_BG_ALTERNATE_PATH);
+        snprintf(settings->overlay_adv_bg_alternate_half_done_path,
+                 sizeof(settings->overlay_adv_bg_alternate_half_done_path), "%s",
+                 DEFAULT_OVERLAY_ADV_BG_ALTERNATE_HALF_DONE_PATH);
+        snprintf(settings->overlay_adv_bg_alternate_done_path,
+                 sizeof(settings->overlay_adv_bg_alternate_done_path), "%s",
+                 DEFAULT_OVERLAY_ADV_BG_ALTERNATE_DONE_PATH);
 
         settings->adv_icon_size = DEFAULT_ADV_ICON_SIZE;
         settings->adv_icon_offset_x = DEFAULT_ADV_ICON_OFFSET_X;
@@ -4115,6 +4187,30 @@ static void settings_fill_json(cJSON *root, const AppSettings *settings, const T
                               cJSON_CreateString(settings->adv_bg_half_done_path));
         cJSON_DeleteItemFromObject(visuals_obj, "adv_bg_done_path");
         cJSON_AddItemToObject(visuals_obj, "adv_bg_done_path", cJSON_CreateString(settings->adv_bg_done_path));
+        cJSON_DeleteItemFromObject(visuals_obj, "overlay_custom_bg_enabled");
+        cJSON_AddItemToObject(visuals_obj, "overlay_custom_bg_enabled",
+                              cJSON_CreateBool(settings->overlay_custom_bg_enabled));
+        cJSON_DeleteItemFromObject(visuals_obj, "overlay_adv_bg_path");
+        cJSON_AddItemToObject(visuals_obj, "overlay_adv_bg_path",
+                              cJSON_CreateString(settings->overlay_adv_bg_path));
+        cJSON_DeleteItemFromObject(visuals_obj, "overlay_adv_bg_half_done_path");
+        cJSON_AddItemToObject(visuals_obj, "overlay_adv_bg_half_done_path",
+                              cJSON_CreateString(settings->overlay_adv_bg_half_done_path));
+        cJSON_DeleteItemFromObject(visuals_obj, "overlay_adv_bg_done_path");
+        cJSON_AddItemToObject(visuals_obj, "overlay_adv_bg_done_path",
+                              cJSON_CreateString(settings->overlay_adv_bg_done_path));
+        cJSON_DeleteItemFromObject(visuals_obj, "overlay_bg_alternate_enabled");
+        cJSON_AddItemToObject(visuals_obj, "overlay_bg_alternate_enabled",
+                              cJSON_CreateBool(settings->overlay_bg_alternate_enabled));
+        cJSON_DeleteItemFromObject(visuals_obj, "overlay_adv_bg_alternate_path");
+        cJSON_AddItemToObject(visuals_obj, "overlay_adv_bg_alternate_path",
+                              cJSON_CreateString(settings->overlay_adv_bg_alternate_path));
+        cJSON_DeleteItemFromObject(visuals_obj, "overlay_adv_bg_alternate_half_done_path");
+        cJSON_AddItemToObject(visuals_obj, "overlay_adv_bg_alternate_half_done_path",
+                              cJSON_CreateString(settings->overlay_adv_bg_alternate_half_done_path));
+        cJSON_DeleteItemFromObject(visuals_obj, "overlay_adv_bg_alternate_done_path");
+        cJSON_AddItemToObject(visuals_obj, "overlay_adv_bg_alternate_done_path",
+                              cJSON_CreateString(settings->overlay_adv_bg_alternate_done_path));
 
         // --- Save Icon size and position within the background texture ---
         cJSON_DeleteItemFromObject(visuals_obj, "adv_icon_size");

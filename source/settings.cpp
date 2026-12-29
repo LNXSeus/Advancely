@@ -898,6 +898,19 @@ static bool are_settings_different(const AppSettings *a, const AppSettings *b) {
         a->overlay_transparent != b->overlay_transparent ||
         memcmp(&a->text_color, &b->text_color, sizeof(ColorRGBA)) != 0 ||
         memcmp(&a->overlay_text_color, &b->overlay_text_color, sizeof(ColorRGBA)) != 0 ||
+        strcmp(a->adv_bg_path, b->adv_bg_path) != 0 ||
+        strcmp(a->adv_bg_half_done_path, b->adv_bg_half_done_path) != 0 ||
+        strcmp(a->adv_bg_done_path, b->adv_bg_done_path) != 0 ||
+        a->overlay_custom_bg_enabled != b->overlay_custom_bg_enabled ||
+        strcmp(a->overlay_adv_bg_path, b->overlay_adv_bg_path) != 0 ||
+        strcmp(a->overlay_adv_bg_half_done_path, b->overlay_adv_bg_half_done_path) != 0 ||
+        strcmp(a->overlay_adv_bg_done_path, b->overlay_adv_bg_done_path) != 0 ||
+        a->overlay_bg_alternate_enabled != b->overlay_bg_alternate_enabled ||
+        strcmp(a->overlay_adv_bg_alternate_path, b->overlay_adv_bg_alternate_path) != 0 ||
+        strcmp(a->overlay_adv_bg_alternate_half_done_path,
+               b->overlay_adv_bg_alternate_half_done_path) != 0 ||
+        strcmp(a->overlay_adv_bg_alternate_done_path,
+               b->overlay_adv_bg_alternate_done_path) != 0 ||
 
         // UI Colors
         memcmp(&a->ui_text_color, &b->ui_text_color, sizeof(ColorRGBA)) != 0 ||
@@ -1140,6 +1153,16 @@ static bool overlay_settings_different(const AppSettings *a, const AppSettings *
             strcmp(a->adv_bg_path, b->adv_bg_path) != 0 ||
             strcmp(a->adv_bg_half_done_path, b->adv_bg_half_done_path) != 0 ||
             strcmp(a->adv_bg_done_path, b->adv_bg_done_path) != 0 ||
+            a->overlay_custom_bg_enabled != b->overlay_custom_bg_enabled ||
+            strcmp(a->overlay_adv_bg_path, b->overlay_adv_bg_path) != 0 ||
+            strcmp(a->overlay_adv_bg_half_done_path, b->overlay_adv_bg_half_done_path) != 0 ||
+            strcmp(a->overlay_adv_bg_done_path, b->overlay_adv_bg_done_path) != 0 ||
+            a->overlay_bg_alternate_enabled != b->overlay_bg_alternate_enabled ||
+            strcmp(a->overlay_adv_bg_alternate_path, b->overlay_adv_bg_alternate_path) != 0 ||
+            strcmp(a->overlay_adv_bg_alternate_half_done_path,
+                   b->overlay_adv_bg_alternate_half_done_path) != 0 ||
+            strcmp(a->overlay_adv_bg_alternate_done_path,
+                   b->overlay_adv_bg_alternate_done_path) != 0 ||
             a->adv_icon_size != b->adv_icon_size ||
             a->adv_icon_offset_x != b->adv_icon_offset_x ||
             a->adv_icon_offset_y != b->adv_icon_offset_y;
@@ -1557,6 +1580,34 @@ static bool path_ends_in_saves_folder(const char *path) {
     size_t start = len;
     while (start > 0 && path[start - 1] != '/' && path[start - 1] != '\\') start--;
     return len - start == 5 && strncmp(path + start, "saves", 5) == 0;
+}
+
+// One background texture row: the current path, a Browse button and its tooltip.
+static void render_background_setting(const char *label, char *path_buffer, size_t buffer_size,
+                                      const char *setting_id, const char *default_path, const char *used_for) {
+    ImGui::Text("%s:", label);
+    ImGui::SameLine();
+    ImGui::TextWrapped("%s", path_buffer); // Display current path, wrapped
+
+    ImGui::SameLine(); // Align button to the right
+    char button_label[64];
+    snprintf(button_label, sizeof(button_label), "Browse##%s", setting_id);
+    if (ImGui::Button(button_label)) {
+        char selected_file[MAX_PATH_LENGTH];
+        if (open_gui_texture_dialog(selected_file, sizeof(selected_file))) {
+            strncpy(path_buffer, selected_file, buffer_size - 1);
+            path_buffer[buffer_size - 1] = '\0';
+        }
+    }
+    if (settings_tooltip_wanted()) {
+        char tooltip_buffer[1024];
+        snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                 "Select the background texture for %s.\n"
+                 "Textures should ideally be square (e.g., 24x24 pixels - scaled to 96x96 pixels).\n"
+                 "Must be a .png or .gif file located inside the %s folder.\n"
+                 "Default: %s", used_for, get_gui_display_path(), default_path);
+        settings_tooltip(tooltip_buffer);
+    }
 }
 
 void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto_font, Tracker *t,
@@ -3900,42 +3951,13 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
             ImGui::Text("Background Textures");
 
             // --- Background Texture Settings ---
-            // Helper lambda for Browse button and text display
-            auto RenderBackgroundSetting = [&
-                    ](const char *label, char *path_buffer, size_t buffer_size, const char *setting_id,
-                      const char *default_path) {
-                ImGui::Text("%s:", label);
-                ImGui::SameLine();
-                ImGui::TextWrapped("%s", path_buffer); // Display current path, wrapped
-
-                ImGui::SameLine(); // Align button to the right
-                char button_label[64];
-                snprintf(button_label, sizeof(button_label), "Browse##%s", setting_id);
-                if (ImGui::Button(button_label)) {
-                    char selected_file[MAX_PATH_LENGTH];
-                    if (open_gui_texture_dialog(selected_file, sizeof(selected_file))) {
-                        strncpy(path_buffer, selected_file, buffer_size - 1);
-                        path_buffer[buffer_size - 1] = '\0';
-                    }
-                }
-                if (settings_tooltip_wanted()) {
-                    char tooltip_buffer[512];
-                    snprintf(tooltip_buffer, sizeof(tooltip_buffer),
-                             "Select the background texture for %s items.\n"
-                             "Textures should ideally be square (e.g., 24x24 pixels - scaled to 96x96 pixels).\n"
-                             "Must be a .png or .gif file located inside the %s folder.\n"
-                             "Default: %s", label, get_gui_display_path(), default_path);
-                    settings_tooltip(tooltip_buffer);
-                }
-            };
-
-            RenderBackgroundSetting("Default", temp_settings.adv_bg_path, sizeof(temp_settings.adv_bg_path),
-                                    "DefaultBg", DEFAULT_ADV_BG_PATH);
-            RenderBackgroundSetting("Half-Done", temp_settings.adv_bg_half_done_path,
-                                    sizeof(temp_settings.adv_bg_half_done_path), "HalfDoneBg",
-                                    DEFAULT_ADV_BG_HALF_DONE_PATH);
-            RenderBackgroundSetting("Done", temp_settings.adv_bg_done_path, sizeof(temp_settings.adv_bg_done_path),
-                                    "DoneBg", DEFAULT_ADV_BG_DONE_PATH);
+            render_background_setting("Default", temp_settings.adv_bg_path, sizeof(temp_settings.adv_bg_path),
+                                      "DefaultBg", DEFAULT_ADV_BG_PATH, "Default items");
+            render_background_setting("Half-Done", temp_settings.adv_bg_half_done_path,
+                                      sizeof(temp_settings.adv_bg_half_done_path), "HalfDoneBg",
+                                      DEFAULT_ADV_BG_HALF_DONE_PATH, "Half-Done items");
+            render_background_setting("Done", temp_settings.adv_bg_done_path, sizeof(temp_settings.adv_bg_done_path),
+                                      "DoneBg", DEFAULT_ADV_BG_DONE_PATH, "Done items");
 
             // Duplicate Texture Warning
             bool duplicate_warning = false;
@@ -6456,7 +6478,64 @@ settings_tooltip(tooltip_buffer); \
                                  "Default: %.0f px.", DEFAULT_OVERLAY_ROW_FONT_SIZE);
                         settings_tooltip(tooltip_buffer);
                     }
-                } // End of belt/page font + text-size controls (hidden in Compact mode)
+
+                    ImGui::Checkbox("Custom Background Textures", &temp_settings.overlay_custom_bg_enabled);
+                    if (settings_tooltip_wanted()) {
+                        char tooltip_buffer[512];
+                        snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                                 "Give the overlay its own background textures for rows 2 and 3.\n"
+                                 "When off, the overlay uses the tracker's Background Textures\n"
+                                 "from the Tracker Visuals tab.\n"
+                                 "Default: %s", DEFAULT_OVERLAY_CUSTOM_BG_ENABLED ? "On" : "Off");
+                        settings_tooltip(tooltip_buffer);
+                    }
+
+                    if (temp_settings.overlay_custom_bg_enabled) {
+                        ImGui::Indent();
+                        render_background_setting("Default", temp_settings.overlay_adv_bg_path,
+                                                  sizeof(temp_settings.overlay_adv_bg_path), "OverlayDefaultBg",
+                                                  DEFAULT_ADV_BG_PATH, "Default items on the overlay");
+                        render_background_setting("Half-Done", temp_settings.overlay_adv_bg_half_done_path,
+                                                  sizeof(temp_settings.overlay_adv_bg_half_done_path),
+                                                  "OverlayHalfDoneBg", DEFAULT_ADV_BG_HALF_DONE_PATH,
+                                                  "Half-Done items on the overlay");
+                        render_background_setting("Done", temp_settings.overlay_adv_bg_done_path,
+                                                  sizeof(temp_settings.overlay_adv_bg_done_path), "OverlayDoneBg",
+                                                  DEFAULT_ADV_BG_DONE_PATH, "Done items on the overlay");
+
+                        ImGui::Checkbox("Alternate Textures", &temp_settings.overlay_bg_alternate_enabled);
+                        if (settings_tooltip_wanted()) {
+                            char tooltip_buffer[640];
+                            snprintf(tooltip_buffer, sizeof(tooltip_buffer),
+                                     "Alternate the three textures above with a second set of three within\n"
+                                     "each row, starting with the ones above.\n"
+                                     "Every second item uses the second set, whether it is Default,\n"
+                                     "Half-Done or Done.\n"
+                                     "Default: %s", DEFAULT_OVERLAY_BG_ALTERNATE_ENABLED ? "On" : "Off");
+                            settings_tooltip(tooltip_buffer);
+                        }
+                        if (temp_settings.overlay_bg_alternate_enabled) {
+                            render_background_setting("Alternate Default",
+                                                      temp_settings.overlay_adv_bg_alternate_path,
+                                                      sizeof(temp_settings.overlay_adv_bg_alternate_path),
+                                                      "OverlayAlternateBg", DEFAULT_OVERLAY_ADV_BG_ALTERNATE_PATH,
+                                                      "Default items in every second spot of a row");
+                            render_background_setting("Alternate Half-Done",
+                                                      temp_settings.overlay_adv_bg_alternate_half_done_path,
+                                                      sizeof(temp_settings.overlay_adv_bg_alternate_half_done_path),
+                                                      "OverlayAlternateHalfDoneBg",
+                                                      DEFAULT_OVERLAY_ADV_BG_ALTERNATE_HALF_DONE_PATH,
+                                                      "Half-Done items in every second spot of a row");
+                            render_background_setting("Alternate Done",
+                                                      temp_settings.overlay_adv_bg_alternate_done_path,
+                                                      sizeof(temp_settings.overlay_adv_bg_alternate_done_path),
+                                                      "OverlayAlternateDoneBg",
+                                                      DEFAULT_OVERLAY_ADV_BG_ALTERNATE_DONE_PATH,
+                                                      "Done items in every second spot of a row");
+                        }
+                        ImGui::Unindent();
+                    }
+                } // End of belt/page font, text-size + background controls (hidden in Compact mode)
 
                 // Compact mode: the goal-type label, the big count and the pop-out stack each have their
                 // own font face and size. Shown only while Compact mode is active.

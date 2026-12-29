@@ -307,6 +307,11 @@ extern const int TRACKER_SECTION_DEFAULT_ORDER[SECTION_COUNT];
 #define DEFAULT_ADV_BG_PATH "advancement_background.png"
 #define DEFAULT_ADV_BG_HALF_DONE_PATH "advancement_background_half_done.png"
 #define DEFAULT_ADV_BG_DONE_PATH "advancement_background_done.png"
+#define DEFAULT_OVERLAY_CUSTOM_BG_ENABLED false // Overlay uses the tracker's background textures
+#define DEFAULT_OVERLAY_BG_ALTERNATE_ENABLED false
+#define DEFAULT_OVERLAY_ADV_BG_ALTERNATE_PATH "advancement_background_hflipped.png"
+#define DEFAULT_OVERLAY_ADV_BG_ALTERNATE_HALF_DONE_PATH "advancement_background_half_done_hflipped.png"
+#define DEFAULT_OVERLAY_ADV_BG_ALTERNATE_DONE_PATH "advancement_background_done_hflipped.png"
 
 // Icon size and position within the 96x96 background texture (tracker + overlay, not compact mode).
 #define DEFAULT_ADV_ICON_SIZE 64.0f
@@ -1045,6 +1050,16 @@ struct AppSettings {
     char adv_bg_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
     char adv_bg_half_done_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
     char adv_bg_done_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
+
+    // The overlay's own textures (Belt/Page). Off: the overlay uses the three above.
+    bool overlay_custom_bg_enabled;
+    char overlay_adv_bg_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
+    char overlay_adv_bg_half_done_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
+    char overlay_adv_bg_done_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
+    bool overlay_bg_alternate_enabled; // Every second slot of a row uses the three alternates below.
+    char overlay_adv_bg_alternate_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
+    char overlay_adv_bg_alternate_half_done_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
+    char overlay_adv_bg_alternate_done_path[MAX_PATH_LENGTH]; // Relative path in resources/gui/
 
     // --- Icon Size & Position within the 96x96 background (tracker + overlay, excludes compact mode) ---
     float adv_icon_size; // Icon box edge length in 96x96 background space (ADV_ICON_MIN_SIZE..ADV_ICON_BG_SIZE)

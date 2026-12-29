@@ -117,8 +117,7 @@ const int NUM_SUPPORTER_ICONS = sizeof(SUPPORTER_ICONS) / sizeof(char *);
 typedef struct {
     const Supporter *supporter;
     const char *icon_path;
-    SDL_Texture *background_static;
-    AnimatedTexture *background_anim;
+    int tier; // donation rank: 2 = top third (done background), 1 = middle (half-done), 0 = rest
 } SupporterRenderInfo;
 
 /**
@@ -230,6 +229,7 @@ struct ScrollBelt {
     double prev_offset = 0.0;
     int head_idx = -1; // real item index seeding left (prepend) spawns
     int tail_idx = -1; // real item index seeding right (append) spawns
+    int head_slot = 0; // running slot number of tiles.front(), so a tile keeps its number while it scrolls
     unsigned long long signature = 0;
     int flow = 0; // +1 = scrolls right, -1 = scrolls left, 0 = uninit
     bool init = false;
@@ -249,6 +249,7 @@ struct BeltTile {
     float x; // left edge
     float clear; // 0 = full, 1 = fully cropped
     float alpha; // 1 = opaque, 0 = fully faded out
+    int slot; // position in the row (gaps count too), picks the alternate backgrounds on odd ones
 };
 
 // BeltTile::alpha as the 0-255 modulation SDL wants.
@@ -265,6 +266,11 @@ static inline void render_text_with_alpha(SDL_Renderer *r, SDL_Texture *tex, con
     if (alpha != 255) SDL_SetTextureAlphaMod(tex, alpha);
     SDL_RenderTexture(r, tex, nullptr, dest);
     if (alpha != 255) SDL_SetTextureAlphaMod(tex, 255);
+}
+
+// The background set for a row slot: odd slots take the alternate one.
+static const OverlayBackgrounds &overlay_slot_backgrounds(const Overlay *o, int slot) {
+    return o->backgrounds[slot & 1];
 }
 
 // Next/previous not-removed index, searched cyclically from `from` (exclusive).
@@ -312,6 +318,7 @@ static void belt_update(ScrollBelt &b, double scroll_offset, float iw,
         b.head_x = left_bound;
         b.prev_offset = scroll_offset;
         b.head_idx = b.tail_idx = -1;
+        b.head_slot = 0;
         b.signature = signature;
         b.flow = flow;
         b.clear_elapsed.assign((size_t) F, 0.0f);
@@ -368,6 +375,7 @@ static void belt_update(ScrollBelt &b, double scroll_offset, float iw,
     while (!b.tiles.empty() && b.head_x + iw <= left_bound) {
         b.tiles.erase(b.tiles.begin());
         b.head_x += iw;
+        b.head_slot++;
     }
     while (!b.tiles.empty() && b.head_x + (float) (b.tiles.size() - 1) * iw >= right_bound) {
         b.tiles.pop_back();
@@ -418,6 +426,7 @@ static void belt_update(ScrollBelt &b, double scroll_offset, float iw,
             b.tiles.insert(b.tiles.begin(), pi);
             b.head_idx = pi;
             b.head_x -= iw;
+            b.head_slot--;
         }
     }
 
@@ -438,7 +447,7 @@ static void belt_update(ScrollBelt &b, double scroll_offset, float iw,
                 if (alpha > 1.0f) alpha = 1.0f;
             }
         }
-        out.push_back({idx, b.head_x + (float) j * iw, clear, alpha});
+        out.push_back({idx, b.head_x + (float) j * iw, clear, alpha, b.head_slot + (int) j});
     }
 }
 
@@ -824,7 +833,7 @@ static bool freeze_layout(FreezeView &fv, bool freeze_enabled, OverlayProgressTe
                 if (alpha > 1.0f) alpha = 1.0f;
             }
         }
-        out.push_back({i, snap_px(start_x + (float) slot * iw), clear, alpha});
+        out.push_back({i, snap_px(start_x + (float) slot * iw), clear, alpha, slot});
         slot++;
     }
     return true;
@@ -1024,7 +1033,7 @@ static bool page_update(PageView &p, int page_index, OverlayProgressTextAlignmen
             // Once fully animated out (or instant clear) the slot becomes a gap.
             if (duration <= 0.0f || p.clear_elapsed[idx] >= duration) idx = -1;
         }
-        out.push_back({idx, x, clear, alpha});
+        out.push_back({idx, x, clear, alpha, k});
     }
     return !repeat;
 }
@@ -3537,14 +3546,40 @@ bool overlay_new(Overlay **overlay, const AppSettings *settings) {
         }
     };
 
-    load_bg(settings->adv_bg_path, DEFAULT_ADV_BG_PATH, &o->adv_bg, &o->adv_bg_anim);
-    load_bg(settings->adv_bg_half_done_path, DEFAULT_ADV_BG_HALF_DONE_PATH, &o->adv_bg_half_done,
-            &o->adv_bg_half_done_anim);
-    load_bg(settings->adv_bg_done_path, DEFAULT_ADV_BG_DONE_PATH, &o->adv_bg_done, &o->adv_bg_done_anim);
+    const bool custom_bg = settings->overlay_custom_bg_enabled;
+    OverlayBackgrounds &main_bg = o->backgrounds[0];
+    OverlayBackgrounds &alternate_bg = o->backgrounds[1];
+    load_bg(custom_bg ? settings->overlay_adv_bg_path : settings->adv_bg_path, DEFAULT_ADV_BG_PATH,
+            &main_bg.adv_bg, &main_bg.adv_bg_anim);
+    load_bg(custom_bg ? settings->overlay_adv_bg_half_done_path : settings->adv_bg_half_done_path,
+            DEFAULT_ADV_BG_HALF_DONE_PATH, &main_bg.adv_bg_half_done, &main_bg.adv_bg_half_done_anim);
+    load_bg(custom_bg ? settings->overlay_adv_bg_done_path : settings->adv_bg_done_path, DEFAULT_ADV_BG_DONE_PATH,
+            &main_bg.adv_bg_done, &main_bg.adv_bg_done_anim);
+    if (custom_bg && settings->overlay_bg_alternate_enabled) {
+        load_bg(settings->overlay_adv_bg_alternate_path, DEFAULT_OVERLAY_ADV_BG_ALTERNATE_PATH,
+                &alternate_bg.adv_bg, &alternate_bg.adv_bg_anim);
+        load_bg(settings->overlay_adv_bg_alternate_half_done_path, DEFAULT_OVERLAY_ADV_BG_ALTERNATE_HALF_DONE_PATH,
+                &alternate_bg.adv_bg_half_done, &alternate_bg.adv_bg_half_done_anim);
+        load_bg(settings->overlay_adv_bg_alternate_done_path, DEFAULT_OVERLAY_ADV_BG_ALTERNATE_DONE_PATH,
+                &alternate_bg.adv_bg_done, &alternate_bg.adv_bg_done_anim);
+    }
+    // Without alternates (or when one failed to load) the odd slots look like the even ones.
+    if (!alternate_bg.adv_bg && !alternate_bg.adv_bg_anim) {
+        alternate_bg.adv_bg = main_bg.adv_bg;
+        alternate_bg.adv_bg_anim = main_bg.adv_bg_anim;
+    }
+    if (!alternate_bg.adv_bg_half_done && !alternate_bg.adv_bg_half_done_anim) {
+        alternate_bg.adv_bg_half_done = main_bg.adv_bg_half_done;
+        alternate_bg.adv_bg_half_done_anim = main_bg.adv_bg_half_done_anim;
+    }
+    if (!alternate_bg.adv_bg_done && !alternate_bg.adv_bg_done_anim) {
+        alternate_bg.adv_bg_done = main_bg.adv_bg_done;
+        alternate_bg.adv_bg_done_anim = main_bg.adv_bg_done_anim;
+    }
 
-    if ((!o->adv_bg && !o->adv_bg_anim) ||
-        (!o->adv_bg_half_done && !o->adv_bg_half_done_anim) ||
-        (!o->adv_bg_done && !o->adv_bg_done_anim)) {
+    if ((!main_bg.adv_bg && !main_bg.adv_bg_anim) ||
+        (!main_bg.adv_bg_half_done && !main_bg.adv_bg_half_done_anim) ||
+        (!main_bg.adv_bg_done && !main_bg.adv_bg_done_anim)) {
         log_message(LOG_ERROR, "[OVERLAY] CRITICAL: Failed to load default background textures as fallback.\n");
         overlay_free(overlay, settings);
         return false; // Critical failure if defaults also fail
@@ -4360,17 +4395,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 // Assign a RANDOM icon and store it
                 info.icon_path = SUPPORTER_ICONS[rand() % NUM_SUPPORTER_ICONS];
 
-                // 4. Assign background texture based on the supporter's rank.
-                if (i < top_third_count) {
-                    info.background_static = o->adv_bg_done;
-                    info.background_anim = o->adv_bg_done_anim;
-                } else if (i < middle_third_count) {
-                    info.background_static = o->adv_bg_half_done;
-                    info.background_anim = o->adv_bg_half_done_anim;
-                } else {
-                    info.background_static = o->adv_bg;
-                    info.background_anim = o->adv_bg_anim;
-                }
+                // 4. Assign the background tier based on the supporter's rank.
+                info.tier = i < top_third_count ? 2 : (i < middle_third_count ? 1 : 0);
                 static_supporter_render_list.push_back(info);
             }
         }
@@ -4426,10 +4452,11 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
             const float item_full_width = cell_width + ITEM_SPACING;
 
             // Draws one post-run statistic cell (completed background, icon, name, value).
-            auto draw_post_run_stat = [&](const TrackableCategory *stat, float current_x) {
+            auto draw_post_run_stat = [&](const TrackableCategory *stat, float current_x, int slot) {
                 float bg_x_offset = snap_px((cell_width - ITEM_WIDTH) / 2.0f);
                 SDL_FRect bg_rect = {current_x + bg_x_offset, ROW2_Y_POS, ITEM_WIDTH, ITEM_WIDTH};
-                render_texture_with_alpha(o->renderer, o->adv_bg_done, o->adv_bg_done_anim, &bg_rect, 255);
+                const OverlayBackgrounds &slot_bg = overlay_slot_backgrounds(o, slot);
+                render_texture_with_alpha(o->renderer, slot_bg.adv_bg_done, slot_bg.adv_bg_done_anim, &bg_rect, 255);
                 SDL_FRect icon_rect = {
                     bg_rect.x + settings->adv_icon_offset_x * ICON_SCALE,
                     bg_rect.y + settings->adv_icon_offset_y * ICON_SCALE,
@@ -4475,14 +4502,23 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
             };
 
             // Draws one supporter cell (background, icon, name, amount) with its left edge at current_x.
-            auto draw_supporter = [&](size_t i, float current_x) {
+            auto draw_supporter = [&](size_t i, float current_x, int slot) {
                 const auto &render_info = static_supporter_render_list[i];
 
                 // Render background
                 float bg_x_offset = snap_px((cell_width - ITEM_WIDTH) / 2.0f);
                 SDL_FRect bg_rect = {current_x + bg_x_offset, ROW2_Y_POS, ITEM_WIDTH, ITEM_WIDTH};
-                render_texture_with_alpha(o->renderer, render_info.background_static, render_info.background_anim,
-                                          &bg_rect, 255);
+                const OverlayBackgrounds &slot_bg = overlay_slot_backgrounds(o, slot);
+                SDL_Texture *tier_bg = slot_bg.adv_bg;
+                AnimatedTexture *tier_bg_anim = slot_bg.adv_bg_anim;
+                if (render_info.tier == 2) {
+                    tier_bg = slot_bg.adv_bg_done;
+                    tier_bg_anim = slot_bg.adv_bg_done_anim;
+                } else if (render_info.tier == 1) {
+                    tier_bg = slot_bg.adv_bg_half_done;
+                    tier_bg_anim = slot_bg.adv_bg_half_done_anim;
+                }
+                render_texture_with_alpha(o->renderer, tier_bg, tier_bg_anim, &bg_rect, 255);
 
                 // Render icon
                 SDL_FRect icon_rect = {
@@ -4564,8 +4600,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 for (size_t ti = 0; ti < tiles.size(); ++ti) {
                     if (tiles[ti].idx < 0) continue; // gap (never happens for supporters, but be safe)
                     const ShowcaseCell &cell = showcase[(size_t) tiles[ti].idx];
-                    if (cell.stat) draw_post_run_stat(cell.stat, snap_px(tiles[ti].x));
-                    else draw_supporter((size_t) cell.supporter, snap_px(tiles[ti].x));
+                    if (cell.stat) draw_post_run_stat(cell.stat, snap_px(tiles[ti].x), tiles[ti].slot);
+                    else draw_supporter((size_t) cell.supporter, snap_px(tiles[ti].x), tiles[ti].slot);
                 }
             } else if (freeze_layout(freeze_supporters, settings->overlay_row2_freeze_enabled,
                                      settings->overlay_row2_freeze_align,
@@ -4574,8 +4610,8 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                      0.0f, 0.0f, showcase_sig, frozen_tiles)) {
                 for (const auto &tile: frozen_tiles) {
                     const ShowcaseCell &cell = showcase[(size_t) tile.idx];
-                    if (cell.stat) draw_post_run_stat(cell.stat, snap_px(tile.x));
-                    else draw_supporter((size_t) cell.supporter, snap_px(tile.x));
+                    if (cell.stat) draw_post_run_stat(cell.stat, snap_px(tile.x), tile.slot);
+                    else draw_supporter((size_t) cell.supporter, snap_px(tile.x), tile.slot);
                 }
             } else {
                 float total_row_width = (float) showcase.size() * item_full_width;
@@ -4589,6 +4625,10 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                 const double showcase_offset = floor(o->scroll_offset_row2) - showcase_scroll_start +
                                                (left_to_right ? (double) window_w : 0.0);
                 float start_pos = snap_px((float) fmod(showcase_offset, (double) total_row_width));
+                // Whole list widths scrolled so far. Counted into the slots below, so a cell keeps its
+                // background when start_pos wraps, even with an odd number of cells.
+                const long long laps = (long long) (showcase_offset / (double) total_row_width);
+                const long long cell_count = (long long) showcase.size();
                 int blocks_to_draw = (total_row_width > 0) ? (int) ceil((float) window_w / total_row_width) + 2 : 0;
 
                 for (int block = -blocks_to_draw; block <= blocks_to_draw; ++block) {
@@ -4596,9 +4636,12 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     for (size_t i = 0; i < showcase.size(); ++i) {
                         float current_x = snap_px(block_offset + (i * item_full_width));
                         if (current_x + item_full_width < 0 || current_x > window_w) continue;
-                        const ShowcaseCell &cell = showcase[left_to_right ? showcase.size() - 1 - i : i];
-                        if (cell.stat) draw_post_run_stat(cell.stat, current_x);
-                        else draw_supporter((size_t) cell.supporter, current_x);
+                        const size_t cell_idx = left_to_right ? showcase.size() - 1 - i : i;
+                        const ShowcaseCell &cell = showcase[cell_idx];
+                        // A lap's parity is the same in both directions, so the sign does not matter.
+                        const int slot = (int) (((block - laps) * cell_count + (long long) cell_idx) & 1);
+                        if (cell.stat) draw_post_run_stat(cell.stat, current_x, slot);
+                        else draw_supporter((size_t) cell.supporter, current_x, slot);
                     }
                 }
             }
@@ -4872,6 +4915,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                                            settings->overlay_clear_animation);
 
                         // --- Render Logic ---
+                        const OverlayBackgrounds &slot_bg = overlay_slot_backgrounds(o, tiles[ti].slot);
                         std::string icon_path;
                         char name_buf[256] = {0};
                         char progress_buf[256] = {0};
@@ -4879,14 +4923,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         switch (display_item.type) {
                             case OverlayDisplayItem::ADVANCEMENT: {
                                 auto *adv = static_cast<TrackableCategory *>(display_item.item_ptr);
-                                static_bg = o->adv_bg;
-                                anim_bg = o->adv_bg_anim;
+                                static_bg = slot_bg.adv_bg;
+                                anim_bg = slot_bg.adv_bg_anim;
                                 if (adv->done) {
-                                    static_bg = o->adv_bg_done;
-                                    anim_bg = o->adv_bg_done_anim;
+                                    static_bg = slot_bg.adv_bg_done;
+                                    anim_bg = slot_bg.adv_bg_done_anim;
                                 } else if (adv->completed_criteria_count > 0) {
-                                    static_bg = o->adv_bg_half_done;
-                                    anim_bg = o->adv_bg_half_done_anim;
+                                    static_bg = slot_bg.adv_bg_half_done;
+                                    anim_bg = slot_bg.adv_bg_half_done_anim;
                                 }
                                 icon_path = adv->icon_path;
                                 strncpy(name_buf, ov_name(settings, adv), sizeof(name_buf) - 1);
@@ -4911,11 +4955,11 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             }
                             case OverlayDisplayItem::UNLOCK: {
                                 auto *unlock = static_cast<TrackableItem *>(display_item.item_ptr);
-                                static_bg = o->adv_bg;
-                                anim_bg = o->adv_bg_anim;
+                                static_bg = slot_bg.adv_bg;
+                                anim_bg = slot_bg.adv_bg_anim;
                                 if (unlock->done) {
-                                    static_bg = o->adv_bg_done;
-                                    anim_bg = o->adv_bg_done_anim;
+                                    static_bg = slot_bg.adv_bg_done;
+                                    anim_bg = slot_bg.adv_bg_done_anim;
                                 }
                                 icon_path = unlock->icon_path;
                                 strncpy(name_buf, ov_name(settings, unlock), sizeof(name_buf) - 1);
@@ -4925,16 +4969,16 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             // Render logic for forced items (same as Row 3)
                             case OverlayDisplayItem::STAT: {
                                 auto *stat = static_cast<TrackableCategory *>(display_item.item_ptr);
-                                static_bg = o->adv_bg;
-                                anim_bg = o->adv_bg_anim;
+                                static_bg = slot_bg.adv_bg;
+                                anim_bg = slot_bg.adv_bg_anim;
                                 if (stat->done) {
-                                    static_bg = o->adv_bg_done;
-                                    anim_bg = o->adv_bg_done_anim;
+                                    static_bg = slot_bg.adv_bg_done;
+                                    anim_bg = slot_bg.adv_bg_done_anim;
                                 } else if ((!stat->is_single_stat_category && stat->completed_criteria_count > 0) ||
                                            (stat->is_single_stat_category && stat->criteria_count > 0 && stat->criteria[
                                                 0]->progress > 0)) {
-                                    static_bg = o->adv_bg_half_done;
-                                    anim_bg = o->adv_bg_half_done_anim;
+                                    static_bg = slot_bg.adv_bg_half_done;
+                                    anim_bg = slot_bg.adv_bg_half_done_anim;
                                 }
                                 icon_path = stat->icon_path;
 
@@ -4990,14 +5034,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             }
                             case OverlayDisplayItem::CUSTOM: {
                                 auto *goal = static_cast<TrackableItem *>(display_item.item_ptr);
-                                static_bg = o->adv_bg;
-                                anim_bg = o->adv_bg_anim;
+                                static_bg = slot_bg.adv_bg;
+                                anim_bg = slot_bg.adv_bg_anim;
                                 if (goal->done) {
-                                    static_bg = o->adv_bg_done;
-                                    anim_bg = o->adv_bg_done_anim;
+                                    static_bg = slot_bg.adv_bg_done;
+                                    anim_bg = slot_bg.adv_bg_done_anim;
                                 } else if (goal->progress > 0) {
-                                    static_bg = o->adv_bg_half_done;
-                                    anim_bg = o->adv_bg_half_done_anim;
+                                    static_bg = slot_bg.adv_bg_half_done;
+                                    anim_bg = slot_bg.adv_bg_half_done_anim;
                                 }
                                 icon_path = goal->icon_path;
                                 strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
@@ -5012,14 +5056,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             }
                             case OverlayDisplayItem::MULTISTAGE: {
                                 auto *goal = static_cast<MultiStageGoal *>(display_item.item_ptr);
-                                static_bg = o->adv_bg;
-                                anim_bg = o->adv_bg_anim;
+                                static_bg = slot_bg.adv_bg;
+                                anim_bg = slot_bg.adv_bg_anim;
                                 if (goal->current_stage >= goal->stage_count - 1) {
-                                    static_bg = o->adv_bg_done;
-                                    anim_bg = o->adv_bg_done_anim;
+                                    static_bg = slot_bg.adv_bg_done;
+                                    anim_bg = slot_bg.adv_bg_done_anim;
                                 } else if (ms_cleared_stage_count(goal) > 0) {
-                                    static_bg = o->adv_bg_half_done;
-                                    anim_bg = o->adv_bg_half_done_anim;
+                                    static_bg = slot_bg.adv_bg_half_done;
+                                    anim_bg = slot_bg.adv_bg_half_done_anim;
                                 }
                                 icon_path = goal->icon_path;
                                 strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
@@ -5036,14 +5080,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                             }
                             case OverlayDisplayItem::COUNTER: {
                                 auto *counter = static_cast<CounterGoal *>(display_item.item_ptr);
-                                static_bg = o->adv_bg;
-                                anim_bg = o->adv_bg_anim;
+                                static_bg = slot_bg.adv_bg;
+                                anim_bg = slot_bg.adv_bg_anim;
                                 if (counter->done) {
-                                    static_bg = o->adv_bg_done;
-                                    anim_bg = o->adv_bg_done_anim;
+                                    static_bg = slot_bg.adv_bg_done;
+                                    anim_bg = slot_bg.adv_bg_done_anim;
                                 } else if (counter->completed_count > 0) {
-                                    static_bg = o->adv_bg_half_done;
-                                    anim_bg = o->adv_bg_half_done_anim;
+                                    static_bg = slot_bg.adv_bg_half_done;
+                                    anim_bg = slot_bg.adv_bg_half_done_anim;
                                 }
                                 icon_path = counter->icon_path;
                                 strncpy(name_buf, ov_name(settings, counter), sizeof(name_buf) - 1);
@@ -5411,6 +5455,7 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                                                        settings->overlay_clear_animation);
 
                     // --- Render the item ---
+                    const OverlayBackgrounds &slot_bg = overlay_slot_backgrounds(o, tiles[ti].slot);
                     SDL_Texture *static_bg = nullptr;
                     AnimatedTexture *anim_bg = nullptr;
 
@@ -5421,14 +5466,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                     switch (display_item.type) {
                         case OverlayDisplayItem::ADVANCEMENT: {
                             auto *adv = static_cast<TrackableCategory *>(display_item.item_ptr);
-                            static_bg = o->adv_bg;
-                            anim_bg = o->adv_bg_anim;
+                            static_bg = slot_bg.adv_bg;
+                            anim_bg = slot_bg.adv_bg_anim;
                             if (adv->done) {
-                                static_bg = o->adv_bg_done;
-                                anim_bg = o->adv_bg_done_anim;
+                                static_bg = slot_bg.adv_bg_done;
+                                anim_bg = slot_bg.adv_bg_done_anim;
                             } else if (adv->completed_criteria_count > 0) {
-                                static_bg = o->adv_bg_half_done;
-                                anim_bg = o->adv_bg_half_done_anim;
+                                static_bg = slot_bg.adv_bg_half_done;
+                                anim_bg = slot_bg.adv_bg_half_done_anim;
                             }
                             icon_path = adv->icon_path;
                             strncpy(name_buf, ov_name(settings, adv), sizeof(name_buf) - 1);
@@ -5452,11 +5497,11 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         }
                         case OverlayDisplayItem::UNLOCK: {
                             auto *unlock = static_cast<TrackableItem *>(display_item.item_ptr);
-                            static_bg = o->adv_bg;
-                            anim_bg = o->adv_bg_anim;
+                            static_bg = slot_bg.adv_bg;
+                            anim_bg = slot_bg.adv_bg_anim;
                             if (unlock->done) {
-                                static_bg = o->adv_bg_done;
-                                anim_bg = o->adv_bg_done_anim;
+                                static_bg = slot_bg.adv_bg_done;
+                                anim_bg = slot_bg.adv_bg_done_anim;
                             }
                             icon_path = unlock->icon_path;
                             strncpy(name_buf, ov_name(settings, unlock), sizeof(name_buf) - 1);
@@ -5466,23 +5511,23 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         case OverlayDisplayItem::STAT: {
                             auto *stat = static_cast<TrackableCategory *>(display_item.item_ptr);
                             if (stat->is_post_run) {
-                                static_bg = o->adv_bg_done;
-                                anim_bg = o->adv_bg_done_anim;
+                                static_bg = slot_bg.adv_bg_done;
+                                anim_bg = slot_bg.adv_bg_done_anim;
                                 icon_path = stat->icon_path;
                                 overlay_post_run_stat_text(stat, settings, name_buf, sizeof(name_buf),
                                                            progress_buf, sizeof(progress_buf));
                                 break;
                             }
-                            static_bg = o->adv_bg;
-                            anim_bg = o->adv_bg_anim;
+                            static_bg = slot_bg.adv_bg;
+                            anim_bg = slot_bg.adv_bg_anim;
                             if (stat->done) {
-                                static_bg = o->adv_bg_done;
-                                anim_bg = o->adv_bg_done_anim;
+                                static_bg = slot_bg.adv_bg_done;
+                                anim_bg = slot_bg.adv_bg_done_anim;
                             } else if ((!stat->is_single_stat_category && stat->completed_criteria_count > 0) ||
                                        (stat->is_single_stat_category && stat->criteria_count > 0 && stat->criteria[0]->
                                         progress > 0)) {
-                                static_bg = o->adv_bg_half_done;
-                                anim_bg = o->adv_bg_half_done_anim;
+                                static_bg = slot_bg.adv_bg_half_done;
+                                anim_bg = slot_bg.adv_bg_half_done_anim;
                             }
                             icon_path = stat->icon_path;
 
@@ -5544,14 +5589,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         }
                         case OverlayDisplayItem::CUSTOM: {
                             auto *goal = static_cast<TrackableItem *>(display_item.item_ptr);
-                            static_bg = o->adv_bg;
-                            anim_bg = o->adv_bg_anim;
+                            static_bg = slot_bg.adv_bg;
+                            anim_bg = slot_bg.adv_bg_anim;
                             if (goal->done) {
-                                static_bg = o->adv_bg_done;
-                                anim_bg = o->adv_bg_done_anim;
+                                static_bg = slot_bg.adv_bg_done;
+                                anim_bg = slot_bg.adv_bg_done_anim;
                             } else if (goal->progress > 0) {
-                                static_bg = o->adv_bg_half_done;
-                                anim_bg = o->adv_bg_half_done_anim;
+                                static_bg = slot_bg.adv_bg_half_done;
+                                anim_bg = slot_bg.adv_bg_half_done_anim;
                             }
                             icon_path = goal->icon_path;
                             strncpy(name_buf, ov_name(settings, goal), sizeof(name_buf) - 1);
@@ -5565,14 +5610,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         }
                         case OverlayDisplayItem::MULTISTAGE: {
                             auto *goal = static_cast<MultiStageGoal *>(display_item.item_ptr);
-                            static_bg = o->adv_bg;
-                            anim_bg = o->adv_bg_anim;
+                            static_bg = slot_bg.adv_bg;
+                            anim_bg = slot_bg.adv_bg_anim;
                             if (goal->current_stage >= goal->stage_count - 1) {
-                                static_bg = o->adv_bg_done;
-                                anim_bg = o->adv_bg_done_anim;
+                                static_bg = slot_bg.adv_bg_done;
+                                anim_bg = slot_bg.adv_bg_done_anim;
                             } else if (ms_cleared_stage_count(goal) > 0) {
-                                static_bg = o->adv_bg_half_done;
-                                anim_bg = o->adv_bg_half_done_anim;
+                                static_bg = slot_bg.adv_bg_half_done;
+                                anim_bg = slot_bg.adv_bg_half_done_anim;
                             }
 
                             // Icons per stage logic
@@ -5597,14 +5642,14 @@ void overlay_render(Overlay *o, const Tracker *t, const AppSettings *settings) {
                         }
                         case OverlayDisplayItem::COUNTER: {
                             auto *counter = static_cast<CounterGoal *>(display_item.item_ptr);
-                            static_bg = o->adv_bg;
-                            anim_bg = o->adv_bg_anim;
+                            static_bg = slot_bg.adv_bg;
+                            anim_bg = slot_bg.adv_bg_anim;
                             if (counter->done) {
-                                static_bg = o->adv_bg_done;
-                                anim_bg = o->adv_bg_done_anim;
+                                static_bg = slot_bg.adv_bg_done;
+                                anim_bg = slot_bg.adv_bg_done_anim;
                             } else if (counter->completed_count > 0) {
-                                static_bg = o->adv_bg_half_done;
-                                anim_bg = o->adv_bg_half_done_anim;
+                                static_bg = slot_bg.adv_bg_half_done;
+                                anim_bg = slot_bg.adv_bg_half_done_anim;
                             }
                             icon_path = counter->icon_path;
                             strncpy(name_buf, ov_name(settings, counter), sizeof(name_buf) - 1);

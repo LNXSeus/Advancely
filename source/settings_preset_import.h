@@ -220,6 +220,16 @@ typedef enum {
     X("general.overlay_font_name", PRESET_GROUP_OVERLAY, "Overlay Font", 0, NULL) \
     X("general.overlay_progress_font_size", PRESET_GROUP_OVERLAY, "Top Text Size", 0, NULL) \
     X("general.overlay_row_font_size", PRESET_GROUP_OVERLAY, "Row Text Size", 0, NULL) \
+    X("visuals.overlay_custom_bg_enabled", PRESET_GROUP_OVERLAY, "Custom Background Textures", 0, NULL) \
+    X("visuals.overlay_adv_bg_path", PRESET_GROUP_OVERLAY, "Overlay Default Background Texture", 0, NULL) \
+    X("visuals.overlay_adv_bg_half_done_path", PRESET_GROUP_OVERLAY, "Overlay Half-Done Background Texture", 0, NULL) \
+    X("visuals.overlay_adv_bg_done_path", PRESET_GROUP_OVERLAY, "Overlay Done Background Texture", 0, NULL) \
+    X("visuals.overlay_bg_alternate_enabled", PRESET_GROUP_OVERLAY, "Alternate Textures", 0, NULL) \
+    X("visuals.overlay_adv_bg_alternate_path", PRESET_GROUP_OVERLAY, "Overlay Alternate Default Texture", 0, NULL) \
+    X("visuals.overlay_adv_bg_alternate_half_done_path", PRESET_GROUP_OVERLAY, \
+      "Overlay Alternate Half-Done Texture", 0, NULL) \
+    X("visuals.overlay_adv_bg_alternate_done_path", PRESET_GROUP_OVERLAY, \
+      "Overlay Alternate Done Texture", 0, NULL) \
     X("visuals.compact_label_font_name", PRESET_GROUP_OVERLAY, "Compact: Label Font", 0, NULL) \
     X("visuals.compact_label_font_size", PRESET_GROUP_OVERLAY, "Compact: Label Text Size", 0, NULL) \
     X("visuals.compact_count_font_name", PRESET_GROUP_OVERLAY, "Compact: Count Font", 0, NULL) \

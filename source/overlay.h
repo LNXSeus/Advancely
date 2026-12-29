@@ -36,6 +36,16 @@ typedef struct {
     Uint32 last_used; // SDL tick of the last cache hit, for LRU eviction
 } TextCacheEntry;
 
+// One set of item background textures. Per state either the static or the animated one is set.
+struct OverlayBackgrounds {
+    SDL_Texture *adv_bg;
+    SDL_Texture *adv_bg_half_done;
+    SDL_Texture *adv_bg_done;
+    AnimatedTexture *adv_bg_anim;
+    AnimatedTexture *adv_bg_half_done_anim;
+    AnimatedTexture *adv_bg_done_anim;
+};
+
 struct Overlay {
     SDL_Window *window;
     SDL_Renderer *renderer;
@@ -59,12 +69,8 @@ struct Overlay {
     TTF_Font *compact_count_font;
     TTF_Font *compact_stack_font;
 
-    SDL_Texture *adv_bg;
-    SDL_Texture *adv_bg_half_done;
-    SDL_Texture *adv_bg_done;
-    AnimatedTexture *adv_bg_anim;
-    AnimatedTexture *adv_bg_half_done_anim;
-    AnimatedTexture *adv_bg_done_anim;
+    // [0] for even row slots, [1] for odd ones. Both hold the same textures unless they alternate.
+    OverlayBackgrounds backgrounds[2];
 
     SDL_Texture *compact_panel; // 9-slice counter panel texture for Compact render mode (cache-owned).
     AnimatedTexture *compact_panel_anim; // Animated (.gif) counter panel for Compact mode (cache-owned).
