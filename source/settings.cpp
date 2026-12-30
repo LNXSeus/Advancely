@@ -3870,7 +3870,7 @@ void settings_render_gui(bool *p_open, AppSettings *app_settings, ImFont *roboto
                          "sub-stats, and multi-stage goal stages.\n"
                          "With the default pixel font, sub-item text is only pixel-sharp when\n"
                          "this size times map zoom is a whole multiple of 16, so the default\n"
-                         "trades a little sharpness for smaller sub-items.\n"
+                         "trades a little sharpness for more readable sub-items.\n"
                          "Default: %.1f pt.",
                          DEFAULT_TRACKER_SUB_FONT_SIZE);
                 settings_tooltip(tooltip_buffer);

@@ -2,7 +2,7 @@
 	"general":	{
 		"tracker_font_name":	"PixelOperator.ttf",
 		"tracker_font_size":	16,
-		"tracker_sub_font_size":	14,
+		"tracker_sub_font_size":	20,
 		"tracker_ui_font_size":	16,
 		"overlay_font_name":	"MinecraftRegular.otf",
 		"overlay_progress_font_size":	24,

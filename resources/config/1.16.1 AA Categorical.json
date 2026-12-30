@@ -6,7 +6,7 @@
 	"category_display_name":	"All Advancements",
 	"general":	{
 		"tracker_font_size":	20,
-		"tracker_sub_font_size":	16,
+		"tracker_sub_font_size":	20,
 		"enable_overlay":	true,
 		"overlay_render_mode":	1,
 		"overlay_show_world":	false,
